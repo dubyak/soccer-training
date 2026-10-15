@@ -533,7 +533,7 @@ function renderPanel(drill, timerState, best) {
         <div class="sub">${timerState.running ? "tap + every good rep" : "start the minute, then count reps"}</div>
       </div>
       <div class="action-dock">
-        <button class="btn-pop" data-action="reps-toggle">${timerState.running ? "PAUSE" : timerState.count ? "RESUME" : "START"} ▶</button>
+        <button class="btn-pop" data-action="reps-toggle">${timerState.running ? "PAUSE" : timerState.startedAt ? "RESUME" : "START"} ▶</button>
         <button class="btn-pop" data-action="reps-plus">ADD 1 GOOD REP</button>
         <button class="btn-pop" data-action="reps-save" ${timerState.count ? "" : "disabled"} style="${timerState.count ? "" : "opacity:.45"}">SAVE SCORE ✅</button>
       </div>
@@ -661,7 +661,7 @@ function handleAction(drill, action) {
   if (action === "timer-save") {
     const input = document.querySelector("[data-score-input]");
     const value = Number(input?.value || 0);
-    if (!value) return;
+    if (!Number.isFinite(value) || value <= 0) return;
     saveEntry(drill, {
       type: "count",
       score: value,
