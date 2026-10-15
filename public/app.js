@@ -87,7 +87,64 @@ function parseRoute() {
   return { view: "home" };
 }
 
+const SCROLL_ANCHORS = [".drill-view", ".practice-pane", ".scroll", ".date-groups"];
+
+function routeKey() {
+  const route = state.route;
+  return `${route.view}:${route.day || route.id || ""}`;
+}
+
+function readScroll() {
+  const saved = {};
+  for (const selector of SCROLL_ANCHORS) {
+    const node = document.querySelector(selector);
+    if (node) saved[selector] = node.scrollTop;
+  }
+  return saved;
+}
+
+function restoreScroll(saved) {
+  for (const [selector, top] of Object.entries(saved)) {
+    const node = document.querySelector(selector);
+    if (node) node.scrollTop = top;
+  }
+}
+
+function mediaPath(video) {
+  const raw = video.currentSrc || video.getAttribute("src") || "";
+  try {
+    return new URL(raw, window.location.href).pathname;
+  } catch {
+    return raw;
+  }
+}
+
+function takePlayingVideo(sameScreen) {
+  if (!sameScreen) return null;
+  const video = document.querySelector(".video-frame video");
+  if (!video) return null;
+  const kept = {
+    node: video,
+    path: mediaPath(video),
+    playing: !video.paused && !video.ended,
+  };
+  video.remove();
+  return kept;
+}
+
+function restorePlayingVideo(kept) {
+  if (!kept) return;
+  const fresh = document.querySelector(".video-frame video");
+  if (!fresh || mediaPath(fresh) !== kept.path) return;
+  fresh.replaceWith(kept.node);
+  if (kept.playing) kept.node.play().catch(() => {});
+}
+
 function render() {
+  const scroll = readScroll();
+  const sameScreen = routeKey() === state.ui.renderedRoute;
+  const keptVideo = takePlayingVideo(sameScreen);
+
   if (!state.drills.length) {
     app.innerHTML = `<div class="page"><div class="stickerbox" style="padding:24px">Loading drills…</div></div>`;
     return;
@@ -102,6 +159,11 @@ function render() {
   } else {
     renderHome();
   }
+
+  // innerHTML rebuilds the scroller and the video element.
+  if (sameScreen) restoreScroll(scroll);
+  restorePlayingVideo(keptVideo);
+  state.ui.renderedRoute = routeKey();
 
   if (state.toast) {
     const toast = document.createElement("div");
