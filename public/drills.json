@@ -1,0 +1,915 @@
+{
+  "drills": [
+    {
+      "id": "warmup-juggling",
+      "day": "warmup",
+      "section": "Warm-Up",
+      "name": "Juggling Box",
+      "emoji": "\ud83e\udd39",
+      "video": "FreestyleBox",
+      "notes": [
+        "Setup: 5x5 yd box using cones",
+        "Time: ~10 minutes",
+        "Freestyle juggle using all body parts, both feet"
+      ],
+      "subNotes": [
+        {
+          "label": "Beginner",
+          "video": "FreestyleBoxBeginner"
+        }
+      ],
+      "kind": "timer",
+      "durationSec": 600,
+      "trackAs": "count",
+      "trackLabel": "juggles"
+    },
+    {
+      "id": "warmup-demo-video",
+      "day": "warmup",
+      "section": "Warm-Up",
+      "name": "DEMO Video:",
+      "emoji": "\u26bd",
+      "video": null,
+      "notes": [
+        "Do this every day and track your highest score. Work on improving your score every day. Please send me your new highest score along with a video so I can keep a track of scores!",
+        "Setup: Create a 5x5 yd box using cones",
+        "Time: Do this as a warmup for around 10 minutes",
+        "Freestyle juggle trying to use all parts of your body and BOTH feet to keep the ball up in the air. Goal is to use as many different body parts and drop the ball as few times as possible while staying inside the box. If you are new to juggling please refer to the beginner video where you can work on your technique by letting the ball bounce in between juggles."
+      ],
+      "subNotes": [],
+      "kind": "timer",
+      "durationSec": 600,
+      "trackAs": "count",
+      "trackLabel": "juggles"
+    },
+    {
+      "id": "warmup-beginner-video",
+      "day": "warmup",
+      "section": "Warm-Up",
+      "name": "Beginner Video:",
+      "emoji": "\u26bd",
+      "video": null,
+      "notes": [
+        "Do this every day and track your highest score. Work on improving your score every day. Please send me your new highest score along with a video so I can keep a track of scores!",
+        "Setup: Create a 5x5 yd box using cones",
+        "Time: Do this as a warmup for around 10 minutes",
+        "Freestyle juggle trying to use all parts of your body and BOTH feet to keep the ball up in the air. Goal is to use as many different body parts and drop the ball as few times as possible while staying inside the box. If you are new to juggling please refer to the beginner video where you can work on your technique by letting the ball bounce in between juggles."
+      ],
+      "subNotes": [],
+      "kind": "timer",
+      "durationSec": 600,
+      "trackAs": "count",
+      "trackLabel": "juggles"
+    },
+    {
+      "id": "day1-inside-outside-one-foot-dribbling",
+      "day": "day1",
+      "section": "Dribbling",
+      "name": "Inside Outside - One Foot Dribbling",
+      "emoji": "\ud83d\udc1d",
+      "video": "InsideOutsideOneFoot",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 10 cones placed in a line roughly 2-3 ft in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [
+        {
+          "label": "Switch feet after 5 reps"
+        }
+      ],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day1-outside-only",
+      "day": "day1",
+      "section": "Dribbling",
+      "name": "Outside Only",
+      "emoji": "\ud83d\udc5f",
+      "video": "OutsideOnlyBothFeet",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 10 cones placed in a line roughly 2-3 ft in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day1-inside-only",
+      "day": "day1",
+      "section": "Dribbling",
+      "name": "Inside Only",
+      "emoji": "\ud83d\ude80",
+      "video": "InsideOnlyBothFeet",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 10 cones placed in a line roughly 2-3 ft in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day1-inside-outside-both-feet-dribbling",
+      "day": "day1",
+      "section": "Dribbling",
+      "name": "Inside Outside - Both Feet Dribbling",
+      "emoji": "\ud83d\udc1d",
+      "video": "InsideOutsideBothFeet",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 10 cones placed in a line roughly 2-3 ft in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day1-roll-touch",
+      "day": "day1",
+      "section": "Dribbling",
+      "name": "Roll Touch",
+      "emoji": "\ud83c\udf00",
+      "video": "RollBothFeet",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 10 cones placed in a line roughly 2-3 ft in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day1-drag-touch",
+      "day": "day1",
+      "section": "Dribbling",
+      "name": "Drag Touch",
+      "emoji": "\ud83e\ude84",
+      "video": "DragBothFeet",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 10 cones placed in a line roughly 2-3 ft in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day1-sole-touches",
+      "day": "day1",
+      "section": "Dribbling",
+      "name": "Sole Touches",
+      "emoji": "\ud83e\uddb6",
+      "video": "SoleTouchesBothFeet",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 10 cones placed in a line roughly 2-3 ft in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day1-pull-inside-foot-touch-one-foot",
+      "day": "day1",
+      "section": "Dribbling",
+      "name": "Pull + Inside Foot Touch - One Foot",
+      "emoji": "\ud83c\udfaf",
+      "video": "PullInsideOneFeet",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 10 cones placed in a line roughly 2-3 ft in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day1-pull-inside-foot-touch-both-foot",
+      "day": "day1",
+      "section": "Dribbling",
+      "name": "Pull + Inside Foot Touch - Both Foot",
+      "emoji": "\ud83c\udfaf",
+      "video": "PullInsideBothFeet",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 10 cones placed in a line roughly 2-3 ft in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day1-open-hips-different-change-of-direction-move",
+      "day": "day1",
+      "section": "First Touch/Turns",
+      "name": "Open Hips + different change of direction move",
+      "emoji": "\ud83c\udf00",
+      "video": "OpenHipsTurn",
+      "notes": [
+        "Track how many successful turns you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of turn",
+        "Setup: Use a wall/rebounder and place a cone 10 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day1-180-spin-turn-different-change-of-direction-move",
+      "day": "day1",
+      "section": "First Touch/Turns",
+      "name": "180 Spin Turn + different change of direction move",
+      "emoji": "\ud83d\udcab",
+      "video": "180SpinTurn",
+      "notes": [
+        "Track how many successful turns you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of turn",
+        "Setup: Use a wall/rebounder and place a cone 10 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day1-inside-foot-turn-different-change-of-direction-move",
+      "day": "day1",
+      "section": "First Touch/Turns",
+      "name": "Inside Foot Turn + different change of direction move",
+      "emoji": "\ud83c\udf2a",
+      "video": "InsideFootTurn",
+      "notes": [
+        "Track how many successful turns you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of turn",
+        "Setup: Use a wall/rebounder and place a cone 10 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day1-outside-foot-turn-different-change-of-direction-move",
+      "day": "day1",
+      "section": "First Touch/Turns",
+      "name": "Outside Foot Turn + different change of direction move",
+      "emoji": "\ud83c\udf43",
+      "video": "OutsideFootTurn",
+      "notes": [
+        "Track how many successful turns you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of turn",
+        "Setup: Use a wall/rebounder and place a cone 10 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day1-between-legs-turn-different-change-of-direction-move",
+      "day": "day1",
+      "section": "First Touch/Turns",
+      "name": "Between Legs Turn + different change of direction move",
+      "emoji": "\u26a1",
+      "video": "BetweenLegsTurn",
+      "notes": [
+        "Track how many successful turns you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of turn",
+        "Setup: Use a wall/rebounder and place a cone 10 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-speed-dribbling-around-cones",
+      "day": "day2",
+      "section": "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+      "name": "Speed Dribbling Around Cones",
+      "emoji": "\u26a1",
+      "video": "SpeedDribbling",
+      "notes": [
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-outside-turn-around-cones",
+      "day": "day2",
+      "section": "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+      "name": "Outside Turn Around Cones",
+      "emoji": "\u26bd",
+      "video": "OutsideFeetCircles",
+      "notes": [
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-outside-turns-dribble",
+      "day": "day2",
+      "section": "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+      "name": "Outside Turns + Dribble",
+      "emoji": "\u26bd",
+      "video": "OutsideTurns",
+      "notes": [
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-fake-kick-v-turn-dribble",
+      "day": "day2",
+      "section": "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+      "name": "Fake Kick + V-Turn + Dribble",
+      "emoji": "\ud83c\udfad",
+      "video": "VTurn",
+      "notes": [
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-stepover-dribble",
+      "day": "day2",
+      "section": "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+      "name": "Stepover + Dribble",
+      "emoji": "\ud83d\udd7a",
+      "video": "StepOver",
+      "notes": [
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-roll-dribble",
+      "day": "day2",
+      "section": "Track your speed on these for how fast you can go UP + BACK once.. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+      "name": "Roll + Dribble",
+      "emoji": "\ud83c\udf00",
+      "video": "RollAround",
+      "notes": [
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-sole-touch-box-one-foot",
+      "day": "day2",
+      "section": "Ball Mastery",
+      "name": "Sole Touch Box - One Foot",
+      "emoji": "\ud83e\uddb6",
+      "video": "SoleTouchBoxOneFoot",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [
+        {
+          "label": "Switch feet and do 3 on the other foot!"
+        }
+      ],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-v-touch",
+      "day": "day2",
+      "section": "Ball Mastery",
+      "name": "V - Touch",
+      "emoji": "\ud83d\udd3a",
+      "video": "VTouch",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-pull-inside-outside-touch",
+      "day": "day2",
+      "section": "Ball Mastery",
+      "name": "Pull + Inside + Outside Touch",
+      "emoji": "\ud83c\udfaf",
+      "video": "PullInsideOutside",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-pull-across-outside-touch",
+      "day": "day2",
+      "section": "Ball Mastery",
+      "name": "Pull Across + Outside Touch",
+      "emoji": "\ud83c\udfaf",
+      "video": "PullAcrossOutsideTouch",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-pull-between-legs-v-touch",
+      "day": "day2",
+      "section": "Ball Mastery",
+      "name": "Pull Between Legs + V Touch",
+      "emoji": "\ud83c\udfaf",
+      "video": "PullBetweenLegs-VTouch",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [
+        {
+          "label": "Switch sides and do 3 on each side!"
+        }
+      ],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-one-foot-passing",
+      "day": "day2",
+      "section": "First Touch",
+      "name": "One Foot Passing",
+      "emoji": "\u26bd",
+      "video": "OneTouchOneFoot",
+      "notes": [
+        "Track how many successful touches you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of touch",
+        "Setup: Use a wall/rebounder and place a cone 5 yards away"
+      ],
+      "subNotes": [
+        {
+          "label": "Switch feet halfway through"
+        }
+      ],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-inside-foot-touch-across-body",
+      "day": "day2",
+      "section": "First Touch",
+      "name": "Inside Foot Touch Across Body",
+      "emoji": "\ud83c\udfbe",
+      "video": "AcrossBodyTouch",
+      "notes": [
+        "Track how many successful touches you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of touch",
+        "Setup: Use a wall/rebounder and place a cone 5 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-outside-foot-touch",
+      "day": "day2",
+      "section": "First Touch",
+      "name": "Outside Foot Touch",
+      "emoji": "\ud83d\udc5e",
+      "video": "OutsideFootTouch",
+      "notes": [
+        "Track how many successful touches you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of touch",
+        "Setup: Use a wall/rebounder and place a cone 5 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-double-bounce-touch-across-body",
+      "day": "day2",
+      "section": "First Touch",
+      "name": "Double Bounce + Touch Across Body",
+      "emoji": "\ud83c\udfc0",
+      "video": "DoubleBounceAcrossBodyTouch",
+      "notes": [
+        "Track how many successful touches you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of touch",
+        "Setup: Use a wall/rebounder and place a cone 5 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day2-double-bounce-outside-foot-touch",
+      "day": "day2",
+      "section": "First Touch",
+      "name": "Double Bounce + Outside Foot Touch",
+      "emoji": "\ud83d\udc5e",
+      "video": "DoubleBounceOutsideFootTouch",
+      "notes": [
+        "Track how many successful touches you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of touch",
+        "Setup: Use a wall/rebounder and place a cone 5 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day3-freestyle-dribbling",
+      "day": "day3",
+      "section": "Dribbling",
+      "name": "Freestyle Dribbling",
+      "emoji": "\u2728",
+      "video": "Freestyle",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day3-inside-turns-around-cones",
+      "day": "day3",
+      "section": "Dribbling",
+      "name": "Inside Turns Around Cones",
+      "emoji": "\ud83c\udf0a",
+      "video": "InsideFeetCircles",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day3-inside-turns-dribble",
+      "day": "day3",
+      "section": "Dribbling",
+      "name": "Inside Turns + Dribble",
+      "emoji": "\ud83c\udf0a",
+      "video": "InsideTurns",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day3-fake-kick-between-legs",
+      "day": "day3",
+      "section": "Dribbling",
+      "name": "Fake Kick + Between Legs",
+      "emoji": "\u26a1",
+      "video": "PullBetweenLegs",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day3-scissor-dribble",
+      "day": "day3",
+      "section": "Dribbling",
+      "name": "Scissor + Dribble",
+      "emoji": "\u26bd",
+      "video": "Scissor",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day3-drag-dribble",
+      "day": "day3",
+      "section": "Dribbling",
+      "name": "Drag + Dribble",
+      "emoji": "\ud83e\ude84",
+      "video": "DragAround",
+      "notes": [
+        "Track your speed on these for how fast you can go UP + BACK once. It only counts if you make no mistakes. The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Repetitions: Do these 5 times for each. UP + BACK counts as one repetition. Reps only count if you make no mistakes.",
+        "Setup: 7 cones placed in a line roughly 4-5 yds in between each cones. You can make them closer for more difficulty."
+      ],
+      "subNotes": [],
+      "kind": "speed",
+      "reps": 5,
+      "trackAs": "seconds",
+      "trackLabel": "sec"
+    },
+    {
+      "id": "day3-sole-touch-box-both-feet",
+      "day": "day3",
+      "section": "Ball Mastery",
+      "name": "Sole Touch Box - Both Feet",
+      "emoji": "\ud83e\uddb6",
+      "video": "SoleTouchBox",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day3-pull-between-legs",
+      "day": "day3",
+      "section": "Ball Mastery",
+      "name": "Pull Between Legs",
+      "emoji": "\ud83c\udfaf",
+      "video": "PullBetweenLegs",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day3-pull-inside-touch-inside-touch",
+      "day": "day3",
+      "section": "Ball Mastery",
+      "name": "Pull + Inside Touch + Inside Touch",
+      "emoji": "\ud83c\udfaf",
+      "video": "PullInsideInside",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day3-pull-opposite-foot-outside-foot-touch",
+      "day": "day3",
+      "section": "Ball Mastery",
+      "name": "Pull Opposite Foot + Outside Foot Touch",
+      "emoji": "\ud83c\udfaf",
+      "video": "PullOppositeOutsideTouch",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day3-freestyle-box",
+      "day": "day3",
+      "section": "Ball Mastery",
+      "name": "Freestyle Box",
+      "emoji": "\u2728",
+      "video": "FreestyleBox",
+      "notes": [
+        "Track your repetitions on these. Goal is to do as many reps in one minute as possible without making any mistakes. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Do each one 3 times for 1 minute. Reps only count if the quality is good!",
+        "Setup: You need 1 ball and a cone"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 3,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day3-one-touch-passing-alternating-feet",
+      "day": "day3",
+      "section": "First Touch",
+      "name": "One Touch Passing - Alternating Feet",
+      "emoji": "\ud83c\udfaf",
+      "video": "OneTouchAlternatingFeet",
+      "notes": [
+        "Track how many successful touches you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of touch",
+        "Setup: Use a wall/rebounder and place a cone 5 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day3-roll-touch",
+      "day": "day3",
+      "section": "First Touch",
+      "name": "Roll Touch",
+      "emoji": "\ud83c\udf00",
+      "video": "RollTouch",
+      "notes": [
+        "Track how many successful touches you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of touch",
+        "Setup: Use a wall/rebounder and place a cone 5 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day3-inside-outside-touch",
+      "day": "day3",
+      "section": "First Touch",
+      "name": "Inside + Outside Touch",
+      "emoji": "\ud83d\udd04",
+      "video": "InsideOutsideTouch",
+      "notes": [
+        "Track how many successful touches you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of touch",
+        "Setup: Use a wall/rebounder and place a cone 5 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    },
+    {
+      "id": "day3-choose-2-other-turns-touches-to-repeat-or-test-your-high-score",
+      "day": "day3",
+      "section": "First Touch",
+      "name": "CHOOSE 2 Other Turns/Touches to repeat or test your high score!",
+      "emoji": "\u26bd",
+      "video": null,
+      "notes": [
+        "Track how many successful touches you were able to get in a one minute without making mistakes.  The goal is to go as quickly as possible without sacrificing technique or quality. If you get a new high score you can send it to me along with a video so I can keep track of scores!",
+        "Time: Spend 5-7 minutes on each type of touch",
+        "Setup: Use a wall/rebounder and place a cone 5 yards away"
+      ],
+      "subNotes": [],
+      "kind": "reps",
+      "durationSec": 60,
+      "sets": 1,
+      "trackAs": "count",
+      "trackLabel": "reps"
+    }
+  ]
+}
