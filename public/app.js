@@ -160,7 +160,6 @@ function render() {
     renderHome();
   }
 
-  // innerHTML rebuilds the scroller and the video element.
   if (sameScreen) restoreScroll(scroll);
   restorePlayingVideo(keptVideo);
   state.ui.renderedRoute = routeKey();
