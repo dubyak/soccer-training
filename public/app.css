@@ -203,6 +203,8 @@ a{color:inherit;text-decoration:none}
 
 @media (max-width:960px){
   .home-layout,.progress-layout,.drill-grid{grid-template-columns:1fr}
+  .drill-view{overflow-y:auto}
+  .drill-view .top{flex:none}
 }
 
 @media (max-width:820px){
