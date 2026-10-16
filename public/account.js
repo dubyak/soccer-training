@@ -207,6 +207,7 @@ function toEntry(row) {
     section: row.section,
     emoji: row.emoji,
     createdAt: new Date(row.created_at).toISOString(),
+    receivedAt: row.received_at ? new Date(row.received_at).toISOString() : null,
   };
 }
 

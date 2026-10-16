@@ -6,6 +6,7 @@ import {
   allowRepIncrement,
   allowSpeedStart,
   chooseSessionKey,
+  countsThisWeek,
   freshTimer,
   movedCopy,
   nextClip,
@@ -1124,9 +1125,7 @@ function getAllEntries() {
 
 function entriesThisWeek() {
   const now = new Date();
-  const cutoff = new Date(now);
-  cutoff.setDate(now.getDate() - 7);
-  return getAllEntries().filter((entry) => new Date(entry.createdAt) >= cutoff).length;
+  return getAllEntries().filter((entry) => countsThisWeek(entry.createdAt, entry.receivedAt, now)).length;
 }
 
 function trimPrefix(text, prefix = "") {
