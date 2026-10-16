@@ -222,3 +222,115 @@ export function nextClip(current, drillVideo, chosen) {
   if (!chosen || current === chosen) return drillVideo || "";
   return chosen;
 }
+
+export function missingClientIds(serverEntries, localEntries) {
+  const seen = new Set((serverEntries || []).map((entry) => entry && entry.clientId));
+  return (localEntries || []).filter((entry) => entry?.clientId && !seen.has(entry.clientId));
+}
+
+export function mergeByClientId(serverRecords, localRecords) {
+  const records = {};
+  const ids = new Set([...Object.keys(serverRecords || {}), ...Object.keys(localRecords || {})]);
+  for (const drillId of ids) {
+    const byId = new Map();
+    for (const entry of [...(serverRecords?.[drillId] || []), ...(localRecords?.[drillId] || [])]) {
+      if (entry?.clientId) byId.set(entry.clientId, entry);
+    }
+    const list = [...byId.values()].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    if (list.length) records[drillId] = list;
+  }
+  return records;
+}
+
+export function shouldClearGuest(uploadSucceeded) {
+  return uploadSucceeded === true;
+}
+
+function copyQueue(queue) {
+  const next = {};
+  if (!queue || typeof queue !== "object") return next;
+  for (const [userId, entries] of Object.entries(queue)) {
+    if (typeof userId !== "string" || !userId || !Array.isArray(entries)) continue;
+    next[userId] = entries.map((entry) => ({ ...entry }));
+  }
+  return next;
+}
+
+export function readPendingQueue(raw) {
+  let value = raw;
+  if (typeof raw === "string") {
+    try {
+      value = JSON.parse(raw || "{}");
+    } catch {
+      return {};
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const queue = {};
+  for (const [userId, entries] of Object.entries(value)) {
+    if (typeof userId !== "string" || !userId || !Array.isArray(entries)) continue;
+    const kept = [];
+    for (const entry of entries) {
+      if (!entry || typeof entry !== "object") continue;
+      if (typeof entry.clientId !== "string" || !entry.clientId) continue;
+      const ownerId = typeof entry.ownerId === "string" && entry.ownerId ? entry.ownerId : userId;
+      if (ownerId !== userId) continue;
+      kept.push({ ...entry, ownerId });
+    }
+    if (kept.length) queue[userId] = kept;
+  }
+  return queue;
+}
+
+export function pendingForUser(queue, userId) {
+  if (typeof userId !== "string" || !userId) return [];
+  const list = copyQueue(queue)[userId];
+  return Array.isArray(list) ? list.filter((entry) => entry.ownerId === userId) : [];
+}
+
+export function uploadUserId(entry, currentUserId) {
+  if (!entry || typeof currentUserId !== "string" || !currentUserId) return null;
+  if (entry.ownerId !== currentUserId) return null;
+  return currentUserId;
+}
+
+export function queuePending(queue, entry) {
+  const next = copyQueue(queue);
+  if (!entry || typeof entry.ownerId !== "string" || !entry.ownerId) return next;
+  if (typeof entry.clientId !== "string" || !entry.clientId) return next;
+  const list = next[entry.ownerId] || [];
+  if (!list.some((item) => item.clientId === entry.clientId)) {
+    list.push({ ...entry, ownerId: entry.ownerId });
+  }
+  next[entry.ownerId] = list;
+  return next;
+}
+
+export function dropPending(queue, userId, clientId) {
+  const next = copyQueue(queue);
+  if (!userId || !Array.isArray(next[userId])) return next;
+  const list = next[userId].filter((item) => item.clientId !== clientId);
+  if (list.length) next[userId] = list;
+  else delete next[userId];
+  return next;
+}
+
+export function finishPendingRetry(latest, userId, clientId, uploaded) {
+  if (!uploaded) return copyQueue(latest);
+  return dropPending(latest, userId, clientId);
+}
+
+export function practiceInstant(createdAt, receivedAt) {
+  const created = Date.parse(createdAt);
+  const received = Date.parse(receivedAt);
+  if (Number.isNaN(created)) return receivedAt;
+  if (Number.isNaN(received)) return createdAt;
+  return created <= received ? createdAt : receivedAt;
+}
+
+export function countsThisWeek(createdAt, receivedAt, now) {
+  const instant = Date.parse(practiceInstant(createdAt, receivedAt));
+  if (Number.isNaN(instant)) return false;
+  const end = now.getTime();
+  return instant >= end - 7 * 24 * 60 * 60 * 1000 && instant <= end;
+}

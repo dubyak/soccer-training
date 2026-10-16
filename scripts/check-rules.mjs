@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   afterHashChange,
   afterSetSave,
@@ -12,8 +13,19 @@ import {
   chooseSessionKey,
   movedCopy,
   nextClip,
+  countsThisWeek,
+  dropPending,
+  finishPendingRetry,
+  mergeByClientId,
+  missingClientIds,
   parseCache,
+  pendingForUser,
+  practiceInstant,
+  queuePending,
+  readPendingQueue,
+  uploadUserId,
   scoreDecision,
+  shouldClearGuest,
   showTeamForms,
   speedSaveEnabled,
   TABS,
@@ -147,5 +159,74 @@ assert.deepEqual(capEntries(rows, 3, false).map((entry) => entry.clientId), ["be
 assert.equal(nextClip("FreestyleBox", "FreestyleBox", "FreestyleBoxBeginner"), "FreestyleBoxBeginner");
 assert.equal(nextClip("FreestyleBoxBeginner", "FreestyleBox", "FreestyleBoxBeginner"), "FreestyleBox");
 assert.equal(nextClip("FreestyleBoxBeginner", "FreestyleBox", ""), "FreestyleBox");
+
+const server = { drill: [{ clientId: "server", score: 1, createdAt: "2026-10-16T00:00:00.000Z" }] };
+const local = { drill: [{ clientId: "pending", score: 2, createdAt: "2026-10-16T00:01:00.000Z" }] };
+const merged = mergeByClientId(server, local);
+assert.deepEqual(merged.drill.map((entry) => entry.clientId), ["server", "pending"]);
+assert.equal(mergeByClientId(merged, local).drill.length, 2);
+assert.deepEqual(missingClientIds([{ clientId: "server" }], [{ clientId: "server" }, { clientId: "guest" }]).map((entry) => entry.clientId), ["guest"]);
+assert.equal(shouldClearGuest(false), false);
+assert.equal(shouldClearGuest(true), true);
+
+let queue = queuePending({}, { clientId: "a", score: 4, ownerId: "user-a" });
+queue = queuePending(queue, { clientId: "b", score: 5, ownerId: "user-b" });
+queue = queuePending(queue, { clientId: "a", score: 9, ownerId: "user-a" });
+assert.deepEqual(pendingForUser(queue, "user-a").map((entry) => entry.clientId), ["a"]);
+assert.equal(pendingForUser(queue, "user-a")[0].score, 4);
+assert.equal(uploadUserId(pendingForUser(queue, "user-a")[0], "user-b"), null);
+assert.equal(uploadUserId(pendingForUser(queue, "user-a")[0], "user-a"), "user-a");
+assert.equal(uploadUserId({ clientId: "loose", score: 1 }, "user-a"), null);
+const reloaded = readPendingQueue(JSON.stringify(queue));
+assert.equal(pendingForUser(reloaded, "user-b")[0].clientId, "b");
+assert.equal(pendingForUser(reloaded, "user-b")[0].ownerId, "user-b");
+const poisoned = readPendingQueue({ "user-a": [{ clientId: "stolen", score: 1, ownerId: "user-b" }] });
+assert.equal(pendingForUser(poisoned, "user-a").length, 0);
+assert.equal(pendingForUser(poisoned, "user-b").length, 0);
+const keptOther = dropPending(reloaded, "user-a", "a");
+assert.equal(pendingForUser(keptOther, "user-a").length, 0);
+assert.equal(pendingForUser(keptOther, "user-b")[0].clientId, "b");
+assert.deepEqual(queuePending({}, { clientId: "x", score: 1 }), {});
+const started = queuePending(
+  queuePending({}, { clientId: "a", score: 1, ownerId: "user-a" }),
+  { clientId: "b", score: 2, ownerId: "user-a" },
+);
+const during = queuePending(started, { clientId: "c", score: 3, ownerId: "user-a" });
+assert.deepEqual(
+  pendingForUser(finishPendingRetry(during, "user-a", "a", true), "user-a").map((entry) => entry.clientId),
+  ["b", "c"],
+);
+assert.deepEqual(
+  pendingForUser(finishPendingRetry(during, "user-a", "a", false), "user-a").map((entry) => entry.clientId),
+  ["a", "b", "c"],
+);
+const weekNow = new Date("2026-10-16T12:00:00.000Z");
+assert.equal(practiceInstant("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-08-01T00:00:00.000Z");
+assert.equal(practiceInstant("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-10-16T12:00:00.000Z");
+assert.equal(countsThisWeek("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), false);
+assert.equal(countsThisWeek("2026-10-15T12:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), true);
+assert.equal(countsThisWeek("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), true);
+
+const sql = readFileSync(new URL("../supabase/migrations/20261016140000_entry_guards.sql", import.meta.url), "utf8");
+assert.match(sql, /score > 0/);
+assert.match(sql, /add column if not exists received_at timestamptz/i);
+assert.match(sql, /set received_at = coalesce\(created_at, pg_catalog\.now\(\)\)/i);
+assert.match(sql, /alter column received_at set default now\(\)/i);
+assert.match(sql, /alter column received_at set not null/i);
+assert.match(sql, /new\.received_at := pg_catalog\.now\(\)/);
+assert.match(sql, /new\.received_at := old\.received_at/);
+assert.match(sql, /drop trigger if exists entries_set_received_at/i);
+assert.match(sql, /raise notice 'entries with score <= 0: %'/);
+assert.match(sql, /drop constraint if exists entries_score_positive/i);
+assert.match(sql, /check \(score > 0\) not valid/i);
+assert.doesNotMatch(sql, /add column received_at timestamptz not null/i);
+assert.match(sql, /revoke update \(username\) on public\.profiles from authenticated, anon/i);
+assert.match(sql, /alter table storage\.objects enable row level security/i);
+assert.match(sql, /insufficient_privilege/);
+assert.match(sql, /least\(e\.created_at, e\.received_at\) >= now\(\) - interval '7 days'/);
+assert.match(sql, /least\(e\.created_at, e\.received_at\) <= now\(\)/);
+assert.doesNotMatch(sql, /where e\.received_at >= now\(\) - interval '7 days'/);
+assert.match(sql, /warmup-juggling/);
+assert.doesNotMatch(sql, /created_at\s*[<>]=?\s*now\(\)/i);
 
 console.log("ok");

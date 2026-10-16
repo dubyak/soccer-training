@@ -1,5 +1,6 @@
 import * as account from "/account.js";
 import {
+  mergeByClientId,
   afterHashChange,
   afterSetSave,
   allowRepIncrement,
@@ -83,6 +84,16 @@ async function init() {
   const payload = await response.json();
   state.drills = normalizeDrills(payload.drills || []);
   state.player = await account.currentPlayer().catch(() => null);
+  account.watchAuth(async () => {
+    const next = await account.currentPlayer().catch(() => null);
+    if ((next?.id || null) === (state.player?.id || null)) return;
+    state.player = next;
+    state.remote = emptyRemote();
+    state.ui.teamEditor = false;
+    await loadRecords();
+    if (state.route.name === "me") loadRouteData();
+    else render();
+  });
   commitRoute();
   ready = true;
   await loadRecords();
@@ -988,7 +999,7 @@ function saveEntry(drill, entry) {
     state.toast = `Best ${record.valueLabel}`;
   }
   if (state.player) {
-    account.saveEntry(record).catch(showError);
+    account.saveEntry(record, state.player.id).catch(showError);
   }
 }
 
@@ -1013,17 +1024,23 @@ function readCache() {
   }
 }
 
+let loadTicket = 0;
+
 async function loadRecords() {
+  const ticket = ++loadTicket;
   state.records = readCache();
   render();
   if (!state.player) return;
   try {
-    state.records = await account.loadRecords();
+    const remote = await account.loadRecords();
+    if (ticket !== loadTicket) return;
+    state.records = mergeByClientId(remote, state.records);
     persistRecords();
   } catch (error) {
+    if (ticket !== loadTicket) return;
     state.toast = error.message;
   }
-  render();
+  if (ticket === loadTicket) render();
 }
 
 function persistRecords() {

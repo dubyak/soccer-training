@@ -1,7 +1,19 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.118.0";
 import { supabasePublic } from "/config.js";
+import {
+  finishPendingRetry,
+  mergeByClientId,
+  missingClientIds,
+  parseCache,
+  pendingForUser,
+  queuePending,
+  readPendingQueue,
+  shouldClearGuest,
+  uploadUserId,
+} from "/rules.js";
 
 const LEGACY_KEY = "soccer-training-v1";
+const PENDING_KEY = "soccer-training-pending-v1";
 const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
 const MIN_PASSWORD = 6;
 const AVATAR_BUCKET = "avatars";
@@ -79,9 +91,10 @@ async function squareJpeg(file) {
 }
 
 async function readAvatarUrl(userId) {
-  const { data, error } = await supabase.from("profiles").select("avatar_path").eq("id", userId).maybeSingle();
-  if (error || !data) return keepAvatarUrl(null);
-  const path = parseAvatarPath(data.avatar_path, userId);
+  const first = await supabase.from("profiles").select("avatar_path").eq("id", userId).maybeSingle();
+  const missingColumn = first.error && (first.error.code === "42703" || String(first.error.message || "").includes("avatar_path"));
+  if (missingColumn || first.error || !first.data) return keepAvatarUrl(null);
+  const path = parseAvatarPath(first.data.avatar_path, userId);
   if (!path) return keepAvatarUrl(null);
   const downloaded = await supabase.storage.from(AVATAR_BUCKET).download(path);
   if (downloaded.error || !downloaded.data) return keepAvatarUrl(null);
@@ -192,47 +205,119 @@ function toEntry(row) {
   };
 }
 
-async function upsertEntries(entries) {
-  const player = await currentPlayer();
+const PAGE_SIZE = 1000;
+
+function readQueue() {
+  try {
+    return readPendingQueue(window.localStorage.getItem(PENDING_KEY));
+  } catch {
+    return {};
+  }
+}
+
+function writeQueue(queue) {
+  try {
+    window.localStorage.setItem(PENDING_KEY, JSON.stringify(queue));
+  } catch {
+    // A full disk must not hide the save error or fail the load.
+  }
+}
+
+async function upsertEntries(entries, userId) {
+  const id = userId || (await currentPlayer())?.id;
+  if (!id) throw new Error("Sign in first.");
+  const owned = entries.filter((entry) => !entry.ownerId || entry.ownerId === id);
+  if (!owned.length) return;
   const { error } = await supabase
     .from("entries")
-    .upsert(entries.map((entry) => toRow(player.id, entry)), { onConflict: "user_id,client_id", ignoreDuplicates: true });
+    .upsert(owned.map((entry) => toRow(id, entry)), { onConflict: "user_id,client_id", ignoreDuplicates: true });
   fail(error, "Could not save to your account.");
 }
 
 function legacyEntries() {
   try {
-    const records = JSON.parse(window.localStorage.getItem(LEGACY_KEY) || "{}");
-    return Object.values(records).flat().map((entry) => ({
-      ...entry,
-      clientId: `${entry.drillId}|${entry.createdAt}|${entry.score}`,
-    }));
+    const records = parseCache(JSON.parse(window.localStorage.getItem(LEGACY_KEY) || "{}"));
+    return Object.values(records).flat();
   } catch {
     return [];
   }
 }
 
-async function fetchEntries() {
-  const { data, error } = await supabase.from("entries").select("*").order("created_at");
-  fail(error, "Could not load your practice.");
-  return data.map(toEntry);
-}
-
-export async function loadRecords() {
-  let entries = await fetchEntries();
-  const legacy = entries.length ? [] : legacyEntries();
-  if (legacy.length) {
-    await upsertEntries(legacy);
-    entries = await fetchEntries();
-  }
+function groupEntries(entries) {
   return entries.reduce((records, entry) => {
     (records[entry.drillId] ||= []).push(entry);
     return records;
   }, {});
 }
 
-export async function saveEntry(entry) {
-  await upsertEntries([entry]);
+async function fetchEntries() {
+  const rows = [];
+  for (let from = 0; from < 50 * PAGE_SIZE; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("entries")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE_SIZE - 1);
+    fail(error, "Could not load your practice.");
+    rows.push(...data.map(toEntry));
+    if (data.length < PAGE_SIZE) break;
+  }
+  return rows.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+
+export async function loadRecords() {
+  const player = await currentPlayer();
+  if (!player) return {};
+  let serverEntries = await fetchEntries();
+  const guest = legacyEntries();
+  const missing = missingClientIds(serverEntries, guest);
+  let failedGuest = [];
+  if (guest.length && !missing.length && shouldClearGuest(true)) {
+    window.localStorage.removeItem(LEGACY_KEY);
+  } else if (missing.length) {
+    try {
+      await upsertEntries(missing, player.id);
+      if (shouldClearGuest(true)) window.localStorage.removeItem(LEGACY_KEY);
+      serverEntries = await fetchEntries();
+    } catch {
+      failedGuest = missing;
+    }
+  }
+  const stillPending = [];
+  for (const entry of pendingForUser(readQueue(), player.id)) {
+    let uploaded = serverEntries.some((row) => row.clientId === entry.clientId);
+    if (!uploaded) {
+      const uploadAs = uploadUserId(entry, player.id);
+      if (uploadAs) {
+        try {
+          await upsertEntries([entry], uploadAs);
+          uploaded = true;
+        } catch {
+          stillPending.push(entry);
+        }
+      }
+    }
+    writeQueue(finishPendingRetry(readQueue(), player.id, entry.clientId, uploaded));
+  }
+  const local = groupEntries([...failedGuest, ...stillPending]);
+  return mergeByClientId(groupEntries(serverEntries), local);
+}
+
+export async function saveEntry(entry, userId) {
+  const playerId = userId || (await currentPlayer())?.id;
+  if (!playerId) throw new Error("Sign in first.");
+  const owned = { ...entry, ownerId: playerId };
+  writeQueue(queuePending(readQueue(), owned));
+  await upsertEntries([owned], playerId);
+  writeQueue(finishPendingRetry(readQueue(), playerId, owned.clientId, true));
+}
+
+export function watchAuth(onChange) {
+  return supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "INITIAL_SESSION") return;
+    onChange(session?.user ?? null);
+  });
 }
 
 function toTeam(row) {
