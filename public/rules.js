@@ -314,3 +314,23 @@ export function dropPending(queue, userId, clientId) {
   else delete next[userId];
   return next;
 }
+
+export function finishPendingRetry(latest, userId, clientId, uploaded) {
+  if (!uploaded) return copyQueue(latest);
+  return dropPending(latest, userId, clientId);
+}
+
+export function practiceInstant(createdAt, receivedAt) {
+  const created = Date.parse(createdAt);
+  const received = Date.parse(receivedAt);
+  if (Number.isNaN(created)) return receivedAt;
+  if (Number.isNaN(received)) return createdAt;
+  return created <= received ? createdAt : receivedAt;
+}
+
+export function countsThisWeek(createdAt, receivedAt, now) {
+  const instant = Date.parse(practiceInstant(createdAt, receivedAt));
+  if (Number.isNaN(instant)) return false;
+  const end = now.getTime();
+  return instant >= end - 7 * 24 * 60 * 60 * 1000 && instant <= end;
+}

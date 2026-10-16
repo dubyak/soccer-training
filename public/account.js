@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.118.0";
 import { supabasePublic } from "/config.js";
 import {
-  dropPending,
+  finishPendingRetry,
   mergeByClientId,
   missingClientIds,
   parseCache,
@@ -93,13 +93,8 @@ async function squareJpeg(file) {
 async function readAvatarUrl(userId) {
   const first = await supabase.from("profiles").select("avatar_path").eq("id", userId).maybeSingle();
   const missingColumn = first.error && (first.error.code === "42703" || String(first.error.message || "").includes("avatar_path"));
-  if (missingColumn) {
-    await supabase.from("profiles").select("id").eq("id", userId).maybeSingle();
-    return keepAvatarUrl(null);
-  }
-  const { data, error } = first;
-  if (error || !data) return keepAvatarUrl(null);
-  const path = parseAvatarPath(data.avatar_path, userId);
+  if (missingColumn || first.error || !first.data) return keepAvatarUrl(null);
+  const path = parseAvatarPath(first.data.avatar_path, userId);
   if (!path) return keepAvatarUrl(null);
   const downloaded = await supabase.storage.from(AVATAR_BUCKET).download(path);
   if (downloaded.error || !downloaded.data) return keepAvatarUrl(null);
@@ -221,7 +216,11 @@ function readQueue() {
 }
 
 function writeQueue(queue) {
-  window.localStorage.setItem(PENDING_KEY, JSON.stringify(queue));
+  try {
+    window.localStorage.setItem(PENDING_KEY, JSON.stringify(queue));
+  } catch {
+    // A full disk must not hide the save error or fail the load.
+  }
 }
 
 async function upsertEntries(entries, userId) {
@@ -258,6 +257,7 @@ async function fetchEntries() {
       .from("entries")
       .select("*")
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .range(from, from + PAGE_SIZE - 1);
     fail(error, "Could not load your practice.");
     rows.push(...data.map(toEntry));
@@ -284,23 +284,22 @@ export async function loadRecords() {
       failedGuest = missing;
     }
   }
-  let queue = readQueue();
   const stillPending = [];
-  for (const entry of pendingForUser(queue, player.id)) {
-    if (serverEntries.some((row) => row.clientId === entry.clientId)) {
-      queue = dropPending(queue, player.id, entry.clientId);
-      continue;
+  for (const entry of pendingForUser(readQueue(), player.id)) {
+    let uploaded = serverEntries.some((row) => row.clientId === entry.clientId);
+    if (!uploaded) {
+      const uploadAs = uploadUserId(entry, player.id);
+      if (uploadAs) {
+        try {
+          await upsertEntries([entry], uploadAs);
+          uploaded = true;
+        } catch {
+          stillPending.push(entry);
+        }
+      }
     }
-    const uploadAs = uploadUserId(entry, player.id);
-    if (!uploadAs) continue;
-    try {
-      await upsertEntries([entry], uploadAs);
-      queue = dropPending(queue, player.id, entry.clientId);
-    } catch {
-      stillPending.push(entry);
-    }
+    writeQueue(finishPendingRetry(readQueue(), player.id, entry.clientId, uploaded));
   }
-  writeQueue(queue);
   const local = groupEntries([...failedGuest, ...stillPending]);
   return mergeByClientId(groupEntries(serverEntries), local);
 }
@@ -309,13 +308,9 @@ export async function saveEntry(entry, userId) {
   const playerId = userId || (await currentPlayer())?.id;
   if (!playerId) throw new Error("Sign in first.");
   const owned = { ...entry, ownerId: playerId };
-  try {
-    await upsertEntries([owned], playerId);
-    writeQueue(dropPending(readQueue(), playerId, owned.clientId));
-  } catch (error) {
-    writeQueue(queuePending(readQueue(), owned));
-    throw error;
-  }
+  writeQueue(queuePending(readQueue(), owned));
+  await upsertEntries([owned], playerId);
+  writeQueue(finishPendingRetry(readQueue(), playerId, owned.clientId, true));
 }
 
 export function watchAuth(onChange) {

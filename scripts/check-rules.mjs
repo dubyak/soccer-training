@@ -13,11 +13,14 @@ import {
   chooseSessionKey,
   movedCopy,
   nextClip,
+  countsThisWeek,
   dropPending,
+  finishPendingRetry,
   mergeByClientId,
   missingClientIds,
   parseCache,
   pendingForUser,
+  practiceInstant,
   queuePending,
   readPendingQueue,
   uploadUserId,
@@ -184,6 +187,25 @@ const keptOther = dropPending(reloaded, "user-a", "a");
 assert.equal(pendingForUser(keptOther, "user-a").length, 0);
 assert.equal(pendingForUser(keptOther, "user-b")[0].clientId, "b");
 assert.deepEqual(queuePending({}, { clientId: "x", score: 1 }), {});
+const started = queuePending(
+  queuePending({}, { clientId: "a", score: 1, ownerId: "user-a" }),
+  { clientId: "b", score: 2, ownerId: "user-a" },
+);
+const during = queuePending(started, { clientId: "c", score: 3, ownerId: "user-a" });
+assert.deepEqual(
+  pendingForUser(finishPendingRetry(during, "user-a", "a", true), "user-a").map((entry) => entry.clientId),
+  ["b", "c"],
+);
+assert.deepEqual(
+  pendingForUser(finishPendingRetry(during, "user-a", "a", false), "user-a").map((entry) => entry.clientId),
+  ["a", "b", "c"],
+);
+const weekNow = new Date("2026-10-16T12:00:00.000Z");
+assert.equal(practiceInstant("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-08-01T00:00:00.000Z");
+assert.equal(practiceInstant("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-10-16T12:00:00.000Z");
+assert.equal(countsThisWeek("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), false);
+assert.equal(countsThisWeek("2026-10-15T12:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), true);
+assert.equal(countsThisWeek("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), true);
 
 const sql = readFileSync(new URL("../supabase/migrations/20261016140000_entry_guards.sql", import.meta.url), "utf8");
 assert.match(sql, /score > 0/);
@@ -200,8 +222,10 @@ assert.match(sql, /check \(score > 0\) not valid/i);
 assert.doesNotMatch(sql, /add column received_at timestamptz not null/i);
 assert.match(sql, /revoke update \(username\) on public\.profiles from authenticated, anon/i);
 assert.match(sql, /alter table storage\.objects enable row level security/i);
-assert.match(sql, /received_at >= now\(\) - interval '7 days'/);
-assert.match(sql, /received_at <= now\(\)/);
+assert.match(sql, /insufficient_privilege/);
+assert.match(sql, /least\(e\.created_at, e\.received_at\) >= now\(\) - interval '7 days'/);
+assert.match(sql, /least\(e\.created_at, e\.received_at\) <= now\(\)/);
+assert.doesNotMatch(sql, /where e\.received_at >= now\(\) - interval '7 days'/);
 assert.match(sql, /warmup-juggling/);
 assert.doesNotMatch(sql, /created_at\s*[<>]=?\s*now\(\)/i);
 
