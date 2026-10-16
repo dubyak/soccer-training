@@ -1,21 +1,28 @@
+import * as account from "/account.js";
+
 const app = document.getElementById("app");
 const STORAGE_KEY = "soccer-training-v1";
+const CACHE_CAP = 20;
 
 const DAY_META = {
-  warmup: { label: "Warm-Up", emoji: "🤹", theme: "sun" },
-  day1: { label: "Day 1", emoji: "🌈", theme: "coral" },
-  day2: { label: "Day 2", emoji: "🌊", theme: "teal" },
-  day3: { label: "Day 3", emoji: "🌟", theme: "lav" },
+  warmup: { label: "Warm-up", emoji: "🤹", theme: "sun" },
+  day1: { label: "Session 1", emoji: "🌈", theme: "coral" },
+  day2: { label: "Session 2", emoji: "🌊", theme: "teal" },
+  day3: { label: "Session 3", emoji: "🌟", theme: "lav" },
 };
 
 const state = {
   drills: [],
-  records: loadRecords(),
+  records: {},
+  player: null,
   route: parseRoute(),
   toast: null,
+  remote: emptyRemote(),
   ui: {
     drillTab: "practice",
     activeDrillId: null,
+    formError: null,
+    photoStatus: null,
   },
   timer: {
     intervalId: null,
@@ -32,7 +39,10 @@ const state = {
 window.addEventListener("hashchange", () => {
   stopTimer();
   state.route = parseRoute();
+  state.ui.formError = null;
+  state.ui.photoStatus = null;
   render();
+  loadRouteData();
 });
 
 init().catch((error) => {
@@ -43,7 +53,9 @@ async function init() {
   const response = await fetch("/drills.json");
   const payload = await response.json();
   state.drills = normalizeDrills(payload.drills || []);
-  render();
+  state.player = await account.currentPlayer();
+  await loadRecords();
+  loadRouteData();
 }
 
 function normalizeDrills(drills) {
@@ -83,8 +95,49 @@ function parseRoute() {
   const [view = "", value = ""] = hash.split("/");
   if (view === "day" && value) return { view: "day", day: value };
   if (view === "drill" && value) return { view: "drill", id: decodeURIComponent(value) };
-  if (view === "progress") return { view: "progress" };
+  if (["progress", "account", "team", "leaderboard"].includes(view)) return { view };
   return { view: "home" };
+}
+
+const SCREENS = {
+  home: () => renderHome(),
+  day: (route) => renderDay(route.day),
+  drill: (route) => renderDrill(route.id),
+  progress: () => renderProgress(),
+  account: () => renderAccount(),
+  team: () => renderTeam(),
+  leaderboard: () => renderLeaderboard(),
+};
+
+const ROUTE_LOADERS = {
+  team: () => account.myTeam(),
+  leaderboard: () => account.leaderboard(),
+};
+
+function emptyRemote() {
+  return {
+    team: { status: "idle", value: null, error: null },
+    leaderboard: { status: "idle", value: [], error: null },
+  };
+}
+
+async function loadRouteData() {
+  const view = state.route.view;
+  const load = ROUTE_LOADERS[view];
+  if (!load || !state.player) return;
+  const slot = state.remote[view];
+  if (slot.status !== "ready") {
+    slot.status = "loading";
+    render();
+  }
+  try {
+    slot.value = await load();
+    slot.status = "ready";
+  } catch (error) {
+    slot.status = "error";
+    slot.error = error.message;
+  }
+  render();
 }
 
 const SCROLL_ANCHORS = [".drill-view", ".practice-pane", ".scroll", ".date-groups"];
@@ -107,6 +160,17 @@ function restoreScroll(saved) {
   for (const [selector, top] of Object.entries(saved)) {
     const node = document.querySelector(selector);
     if (node) node.scrollTop = top;
+  }
+}
+
+function readFields() {
+  return Array.from(document.querySelectorAll("form[data-form] input"), (input) => [input.form.dataset.form, input.name, input.value]);
+}
+
+function restoreFields(saved) {
+  for (const [form, name, value] of saved) {
+    const input = document.querySelector(`form[data-form="${form}"] input[name="${name}"]`);
+    if (input) input.value = value;
   }
 }
 
@@ -142,6 +206,7 @@ function restorePlayingVideo(kept) {
 
 function render() {
   const scroll = readScroll();
+  const fields = readFields();
   const sameScreen = routeKey() === state.ui.renderedRoute;
   const keptVideo = takePlayingVideo(sameScreen);
 
@@ -150,17 +215,12 @@ function render() {
     return;
   }
 
-  if (state.route.view === "day") {
-    renderDay(state.route.day);
-  } else if (state.route.view === "drill") {
-    renderDrill(state.route.id);
-  } else if (state.route.view === "progress") {
-    renderProgress();
-  } else {
-    renderHome();
-  }
+  SCREENS[state.route.view](state.route);
 
-  if (sameScreen) restoreScroll(scroll);
+  if (sameScreen) {
+    restoreScroll(scroll);
+    restoreFields(fields);
+  }
   restorePlayingVideo(keptVideo);
   state.ui.renderedRoute = routeKey();
 
@@ -177,81 +237,43 @@ function render() {
   }
 }
 
+const SESSION_KEYS = ["day1", "day2", "day3"];
+
+function nextSessionKey() {
+  const latest = getAllEntries().find((entry) => SESSION_KEYS.includes(entry.day));
+  return latest ? SESSION_KEYS[(SESSION_KEYS.indexOf(latest.day) + 1) % SESSION_KEYS.length] : SESSION_KEYS[0];
+}
+
 function renderHome() {
   const warmup = state.drills.find((drill) => drill.day === "warmup");
-  const streak = computeStreak();
-  const totalTried = state.drills.filter((drill) => getEntries(drill.id).length).length;
+  const nextKey = nextSessionKey();
   const recentEntries = getAllEntries().slice(0, 6);
-  const days = ["day1", "day2", "day3"].map((dayKey) => {
-    const drills = state.drills.filter((drill) => drill.day === dayKey);
-    const done = drills.filter((drill) => getEntries(drill.id).length).length;
-    return `
-      <button class="day" data-nav="#/day/${dayKey}">
-        <div class="num">${DAY_META[dayKey].label}</div>
-        <div class="name">${DAY_META[dayKey].emoji} ${sectionTagline(dayKey)}</div>
-        <div class="desc">${daySummary(dayKey)}</div>
-        <div class="count">${done} of ${drills.length} drills tried</div>
-        <div class="cta">Open day</div>
-      </button>
-    `;
-  }).join("");
-
   app.innerHTML = `
     <main class="page home">
-      ${renderAppBar("home", "Training Board")}
+      ${renderAppBar("home")}
       <div class="home-layout">
         <section class="home-main">
-          <div class="head shell-card">
-            <div>
-              <h1>Soccer Training</h1>
-              <div class="greet">Pick a day, watch the demo, save the score, and keep practice moving.</div>
-            </div>
-            <div class="streak">🔥 ${streak} day streak</div>
-          </div>
           <button class="warmup" data-nav="#/drill/${warmup.id}">
-            <div>
-              <div class="k">Start here every day</div>
-              <div class="n">${warmup.emoji} ${warmup.name}</div>
-              <div class="b">${bestLabel(warmup)} • video + timer + score</div>
-            </div>
-            <div class="cta">Start warm-up</div>
+            <div><div class="n">${warmup.name}</div>${getBest(warmup) ? `<div class="b">${bestLabel(warmup)}</div>` : ""}</div>
+            <span class="cta">Start warm-up</span>
           </button>
-          <div class="days">${days}</div>
+          <div class="days">${SESSION_KEYS.map((key) => `
+            <button class="day ${key === nextKey ? "is-next" : ""}" data-nav="#/day/${key}">
+              <div class="num">${DAY_META[key].label}${key === nextKey ? `<span class="today">Today</span>` : ""}</div>
+              <div class="name">${sectionTagline(key)}</div>
+              <div class="count">${state.drills.filter((drill) => drill.day === key).length} drills</div>
+              <span class="cta">Start session</span>
+            </button>`).join("")}</div>
         </section>
         <aside class="home-side">
-          <div class="stats">
-            <div class="stat shell-card">
-              <div class="stat-k">Today&apos;s start</div>
-              <div class="stat-v">${warmup.emoji} Warm-Up</div>
-              <div class="stat-b">${bestLabel(warmup)}</div>
-            </div>
-            <div class="stat shell-card">
-              <div class="stat-k">Progress</div>
-              <div class="stat-v">${getAllEntries().length}</div>
-              <div class="stat-b">${totalTried} drills logged so far</div>
-            </div>
-            <div class="stat shell-card">
-              <div class="stat-k">This week</div>
-              <div class="stat-v">${entriesThisWeek()}</div>
-              <div class="stat-b">practice saves this week</div>
-            </div>
-          </div>
+          <div class="stat shell-card"><div class="stat-k">This week</div><div class="stat-v">${entriesThisWeek()}</div><div class="stat-b">sessions saved</div></div>
           <div class="shell-card recent-block">
-            <div class="section-row">
-              <div>
-                <div class="section-k">Practice log</div>
-                <div class="section-title">Recent saves</div>
-              </div>
-              <button class="ghost strong" data-nav="#/progress">View progress</button>
-            </div>
-            <div class="recent-list">
-              ${recentEntries.length ? recentEntries.map(renderRecentEntry).join("") : `<div class="empty-state">Nothing logged yet. Save a drill and it will show up here.</div>`}
-            </div>
+            <div class="section-row"><div><div class="section-k">Practice log</div><div class="section-title">Recent saves</div></div><button class="ghost strong" data-nav="#/progress">View progress</button></div>
+            <div class="recent-list">${recentEntries.length ? recentEntries.map(renderRecentEntry).join("") : `<div class="empty-state">Nothing logged yet</div>`}</div>
           </div>
         </aside>
       </div>
-    </main>
-  `;
+    </main>`;
   bindNav();
 }
 
@@ -259,18 +281,16 @@ function renderDay(dayKey) {
   const meta = DAY_META[dayKey] || DAY_META.day1;
   const drills = state.drills.filter((drill) => drill.day === dayKey);
   const grouped = groupBy(drills, (drill) => drill.section);
-  const completed = drills.filter((drill) => getEntries(drill.id).length).length;
 
   app.innerHTML = `
     <main class="page day-view">
       ${renderAppBar("day", meta.label)}
       <div class="title-row shell-card">
         <div>
-          <h1>${meta.emoji} ${meta.label}</h1>
-          <div class="subhead">${daySummary(dayKey)}</div>
+          <h1>${meta.label}: ${sectionTagline(dayKey)}</h1>
         </div>
         <div class="day-head-side">
-          <div class="crumbs"><span class="day">${meta.label}</span><span>${completed} of ${drills.length} tried</span></div>
+          
           <div class="day-pill">${drills.length} drills</div>
         </div>
       </div>
@@ -280,7 +300,7 @@ function renderDay(dayKey) {
             <div class="sect-hd">
               <div>
                 <div>${section}</div>
-                <div class="sect-copy">${sectionDescription(section)}</div>
+                
               </div>
               <span class="count">${items.length}</span>
             </div>
@@ -311,7 +331,6 @@ function renderDrill(drillId) {
   const timerState = ensureTimerState(drill);
   const previous = dayDrills[drillIndex - 1] || null;
   const next = dayDrills[drillIndex + 1] || null;
-  const queue = dayDrills.filter((item) => item.id !== drill.id).slice(0, 6);
   const entries = getEntries(drill.id);
   const isPracticeTab = state.ui.drillTab === "practice";
 
@@ -323,10 +342,10 @@ function renderDrill(drillId) {
           <div class="head-row">
             <div>
               <div class="crumbs"><span class="day">${DAY_META[drill.day].label}</span><span>${drill.section}</span><span>${drillIndex + 1} of ${dayDrills.length}</span></div>
-              <h1><span class="em">${drill.emoji}</span>${drill.name}</h1>
-              <div class="subhead">${drillSubtitle(drill)}</div>
+              <h1>${drill.name}</h1>
+              
             </div>
-            <div class="coach-bubble">you got this</div>
+            
           </div>
           <div class="video-frame ${drill.hasVideo ? "" : "no-video"}">
             ${drill.hasVideo ? `
@@ -335,36 +354,22 @@ function renderDrill(drillId) {
               <div class="play">▶</div>
             `}
           </div>
-          <div class="queue">
-            <div class="lbl">up next →</div>
-            <div class="list">
-              ${queue.map((item) => `
-                <button class="qcard ${getEntries(item.id).length ? "" : "next"}" data-nav="#/drill/${item.id}">
-                  <div class="em">${item.emoji}</div>
-                  <div>
-                    <div class="n">${item.name}</div>
-                    <div class="b">${bestLabel(item)}</div>
-                  </div>
-                </button>
-              `).join("")}
-            </div>
-          </div>
         </section>
         <section class="ctrl shell-card">
           <div class="ctrl-top">
             <div class="nav-actions">
               <button class="back" data-nav="#/day/${drill.day}">← ${DAY_META[drill.day].label}</button>
-              <button class="back" data-nav="#/">Home</button>
+
             </div>
             <div class="pager compact">
               ${previous ? `<button class="ghost" data-nav="#/drill/${previous.id}">← Previous</button>` : `<div></div>`}
-              ${next ? `<button class="ghost strong" data-nav="#/drill/${next.id}">Next →</button>` : `<button class="ghost strong" data-nav="#/day/${drill.day}">Finish day</button>`}
+              ${next ? `<button class="ghost strong" data-nav="#/drill/${next.id}">Next →</button>` : `<button class="ghost strong" data-nav="#/day/${drill.day}">Back to session</button>`}
             </div>
           </div>
           <div class="mini-stats">
             <div class="mini shell-card">
               <div class="mini-k">Best</div>
-              <div class="mini-v">${best ? best.valueLabel : "Not yet"}</div>
+              <div class="mini-v">${best ? escapeHtml(best.valueLabel) : "Not yet"}</div>
             </div>
             <div class="mini shell-card">
               <div class="mini-k">Mode</div>
@@ -409,13 +414,16 @@ function renderAppBar(activeView, contextLabel) {
   return `
     <header class="app-bar shell-card">
       <div class="brand-block">
-        <div class="brand-k">Coach board</div>
+
         <div class="brand-title">Soccer Training</div>
       </div>
       <div class="app-bar-actions">
         <button class="app-tab ${activeView === "home" ? "is-active" : ""}" data-nav="#/">Home</button>
         <button class="app-tab ${activeView === "progress" ? "is-active" : ""}" data-nav="#/progress">Progress</button>
-        <div class="context-chip">${escapeHtml(contextLabel)}</div>
+        <button class="app-tab ${activeView === "team" ? "is-active" : ""}" data-nav="#/team">Team</button>
+        <button class="app-tab ${activeView === "leaderboard" ? "is-active" : ""}" data-nav="#/leaderboard">Leaderboard</button>
+        <button class="app-tab account-tab ${activeView === "account" ? "is-active" : ""}" data-nav="#/account">${state.player ? `${renderFace(state.player)}${escapeHtml(state.player.username)}` : "Sign in"}</button>
+
       </div>
     </header>
   `;
@@ -423,15 +431,14 @@ function renderAppBar(activeView, contextLabel) {
 
 function renderProgress() {
   const entries = getAllEntries();
-  const groupedDays = groupBy(entries, (entry) => entry.createdAt.slice(0, 10));
 
   app.innerHTML = `
     <main class="page progress-view">
       ${renderAppBar("progress", "Progress")}
       <div class="title-row shell-card">
         <div>
-          <h1>📈 Progress</h1>
-          <div class="subhead">Every practice save is tracked with the drill, score, day, and time.</div>
+          <h1>Progress</h1>
+
         </div>
         <div class="day-head-side">
           <div class="crumbs"><span class="day">Progress</span><span>${entries.length} total saves</span></div>
@@ -441,12 +448,12 @@ function renderProgress() {
         <div class="stat shell-card">
           <div class="stat-k">Total saves</div>
           <div class="stat-v">${entries.length}</div>
-          <div class="stat-b">all practice logs on this iPad</div>
+          
         </div>
         <div class="stat shell-card">
           <div class="stat-k">This week</div>
           <div class="stat-v">${entriesThisWeek()}</div>
-          <div class="stat-b">practice saves in the last 7 days</div>
+          <div class="stat-b">saves in the last 7 days</div>
         </div>
         <div class="stat shell-card">
           <div class="stat-k">Latest practice</div>
@@ -459,20 +466,232 @@ function renderProgress() {
           <div class="section-k">Recent activity</div>
           <div class="section-title">Practice log</div>
           <div class="recent-list full">
-            ${entries.length ? entries.slice(0, 24).map(renderRecentEntry).join("") : `<div class="empty-state">No practice saved yet.</div>`}
+            ${entries.length ? entries.slice(0, 24).map(renderRecentEntry).join("") : `<div class="empty-state">No practice saved yet</div>`}
           </div>
         </section>
-        <section class="shell-card progress-card">
-          <div class="section-k">By day</div>
-          <div class="section-title">Practice sessions by date</div>
-          <div class="date-groups">
-            ${entries.length ? Object.entries(groupedDays).slice(0, 10).map(([date, items]) => renderDateGroup(date, items)).join("") : `<div class="empty-state">No dates to show yet.</div>`}
-          </div>
-        </section>
+
       </div>
     </main>
   `;
   bindNav();
+}
+
+function renderScreen(view, title, emoji, subhead, body) {
+  app.innerHTML = `
+    <main class="page account-view">
+      ${renderAppBar(view, title)}
+      <div class="title-row shell-card">
+        <div>
+          <h1>${title}</h1>
+        </div>
+      </div>
+      <section class="shell-card account-card">
+        ${state.ui.formError ? `<div class="form-error" role="alert">${escapeHtml(state.ui.formError)}</div>` : ""}
+        ${body}
+      </section>
+    </main>
+  `;
+  bindNav();
+  bindForms();
+}
+
+function signInPrompt(what) {
+  return `
+    <div class="empty-state">Sign in to see ${what}.</div>
+    <button class="btn-pop" data-nav="#/account">Sign in</button>
+  `;
+}
+
+function remoteBody(view, renderReady) {
+  if (!state.player) return null;
+  const slot = state.remote[view];
+  if (slot.status === "loading" || slot.status === "idle") return `<div class="empty-state">Loading…</div>`;
+  if (slot.status === "error") return `<div class="form-error" role="alert">${escapeHtml(slot.error)}</div>`;
+  return renderReady(slot.value);
+}
+
+function initials(username) {
+  return String(username || "").slice(0, 2).toUpperCase();
+}
+
+function renderFace(player, size) {
+  const letters = initials(player.username);
+  const inner = player.avatarUrl
+    ? `<img src="${escapeHtml(player.avatarUrl)}" alt="">`
+    : escapeHtml(letters);
+  const sizeClass = size === "lg" ? " face-lg" : "";
+  return `<span class="face${sizeClass}" aria-hidden="true">${inner}</span>`;
+}
+
+function renderAccount() {
+  const busy = state.ui.photoStatus === "saving" || state.ui.photoStatus === "removing";
+  const chooseLabel = state.ui.photoStatus === "saving" ? "Saving photo…" : "Choose photo";
+  const removeLabel = state.ui.photoStatus === "removing" ? "Removing photo…" : "Remove photo";
+  const body = state.player ? `
+    <div class="account-photo">
+      ${renderFace(state.player, "lg")}
+      <div class="form-row">
+        <label class="btn-pop file-pick">${chooseLabel}<input type="file" accept="image/*" data-action="choose-photo" ${busy ? "disabled" : ""}></label>
+        <button class="ghost strong" type="button" data-action="remove-photo" ${busy || !state.player.avatarUrl ? "disabled" : ""}>${removeLabel}</button>
+      </div>
+    </div>
+    <div class="account-who">Signed in as <strong>${escapeHtml(state.player.username)}</strong></div>
+    <div class="form-row">
+      <button class="btn-pop" data-nav="#/team">My team</button>
+      <form data-form="sign-out"><button class="ghost strong" type="submit">Sign out</button></form>
+    </div>
+  ` : `
+    <form class="account-form" data-form="sign-in">
+      <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="20"></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="6"></label>
+      <div class="form-row">
+        <button class="btn-pop" type="submit" name="mode" value="sign-in">Sign in</button>
+        <button class="ghost strong" type="submit" name="mode" value="create">Create account</button>
+      </div>
+    </form>
+  `;
+  renderScreen("account", "Account", "👤", "Your practice saves follow you to any device you sign in on.", body);
+  bindPhotoControls();
+}
+
+async function runPhotoChange(status, action) {
+  state.ui.formError = null;
+  state.ui.photoStatus = status;
+  render();
+  try {
+    state.player = await action();
+  } catch (error) {
+    state.ui.formError = error.message;
+    try {
+      state.player = await account.currentPlayer();
+    } catch {
+      // The board still has the last player. Practice does not wait on the photo.
+    }
+  } finally {
+    state.ui.photoStatus = null;
+    render();
+  }
+}
+
+function bindPhotoControls() {
+  const input = document.querySelector("[data-action=choose-photo]");
+  if (input) {
+    input.addEventListener("change", () => {
+      const file = input.files && input.files[0];
+      input.value = "";
+      if (!file) return;
+      runPhotoChange("saving", () => account.setAvatar(file));
+    });
+  }
+  const remove = document.querySelector("[data-action=remove-photo]");
+  if (remove) {
+    remove.addEventListener("click", () => {
+      runPhotoChange("removing", () => account.clearAvatar());
+    });
+  }
+}
+
+function teamForms() {
+  return `
+    <form class="account-form" data-form="create-team">
+      <label>New team name<input name="name" required maxlength="40" autocomplete="off"></label>
+      <button class="btn-pop" type="submit">Create team</button>
+    </form>
+    <form class="account-form" data-form="join-team">
+      <label>Join code<input name="code" required minlength="6" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+      <button class="btn-pop" type="submit">Join team</button>
+    </form>
+  `;
+}
+
+function renderTeam() {
+  const body = remoteBody("team", (team) => {
+    if (!team) return `<div class="empty-state">You are not on a team yet. Create one or join with a code.</div>${teamForms()}`;
+    return `
+      <div class="team-name">${escapeHtml(team.name)}</div>
+      <div class="section-k">Join code</div>
+      <div class="join-code">${escapeHtml(team.joinCode)}</div>
+      
+      <div class="form-row">
+        <button class="btn-pop" data-nav="#/leaderboard">Leaderboard</button>
+        <form data-form="leave-team"><button class="ghost strong" type="submit">Leave team</button></form>
+      </div>
+      <div class="section-k">Switch team</div>
+      ${teamForms()}
+    `;
+  }) ?? signInPrompt("your team");
+  renderScreen("team", "Team", "🧑‍🤝‍🧑", "One team per player. Leaving or joining another team moves you.", body);
+}
+
+function renderLeaderboard() {
+  const body = remoteBody("leaderboard", (board) => {
+    if (!board.length) {
+      return `
+        <div class="empty-state">Join or create a team to see a leaderboard.</div>
+        <button class="btn-pop" data-nav="#/team">Go to team</button>
+      `;
+    }
+    return `
+      <table class="leaderboard">
+        <thead><tr><th>#</th><th>Player</th><th>Saves (7 days)</th><th>Practice days</th><th>Best juggling</th></tr></thead>
+        <tbody>
+          ${board.map((row, index) => `
+            <tr class="${row.username === state.player.username ? "is-me" : ""}">
+              <td>${index + 1}</td>
+              <td>${escapeHtml(row.username)}</td>
+              <td>${escapeHtml(row.saves7d)}</td>
+              <td>${escapeHtml(row.practiceDays7d)}</td>
+              <td>${row.bestJuggling === null ? "–" : escapeHtml(row.bestJuggling)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  }) ?? signInPrompt("your team leaderboard");
+  renderScreen("leaderboard", "Leaderboard", "🏆", "Your team ranked by saves in the last 7 days.", body);
+}
+
+const FORM_ACTIONS = {
+  "sign-in": async (fields, mode) => {
+    const enter = mode === "create" ? account.signUp : account.signIn;
+    state.player = await enter(fields.username, fields.password);
+    await loadRecords();
+    window.location.hash = "#/";
+  },
+  "sign-out": async () => {
+    await account.signOut();
+    state.player = null;
+    state.remote = emptyRemote();
+    await loadRecords();
+  },
+  "create-team": async (fields) => {
+    state.remote.team.value = await account.createTeam(fields.name);
+  },
+  "join-team": async (fields) => {
+    state.remote.team.value = await account.joinTeam(fields.code);
+  },
+  "leave-team": async () => {
+    await account.leaveTeam();
+    state.remote.team.value = null;
+  },
+};
+
+function bindForms() {
+  document.querySelectorAll("form[data-form]").forEach((form) => {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const fields = Object.fromEntries(new FormData(form));
+      if (event.submitter) event.submitter.disabled = true;
+      state.ui.formError = null;
+      try {
+        await FORM_ACTIONS[form.dataset.form](fields, event.submitter?.value);
+        form.reset();
+      } catch (error) {
+        state.ui.formError = error.message;
+      }
+      render();
+    });
+  });
 }
 
 function renderDrillCard(drill) {
@@ -484,7 +703,7 @@ function renderDrillCard(drill) {
   if (isPersonalRecordFresh(drill)) classes.push("pr");
   return `
     <button class="${classes.join(" ")}" data-nav="#/drill/${drill.id}">
-      <div class="em">${drill.emoji}</div>
+
       <div class="info">
         <div class="n">${drill.name}</div>
         <div class="m">${drillKindLabel(drill)}</div>
@@ -510,14 +729,14 @@ function renderPanel(drill, timerState, best) {
     return `
       <div class="timer-panel">
         <div class="rep">${repText}</div>
-        <div class="pr">${best ? `best ${best.valueLabel}` : "new drill ⭐"}</div>
+        <div class="pr">${best ? `best ${escapeHtml(best.valueLabel)}` : ""}</div>
         <div class="clock">${formatStopwatch(timerState.elapsedMs)}</div>
         <div class="sub">${laps.length ? `${laps.length} rep${laps.length === 1 ? "" : "s"} captured` : "Tap start, then stop after each clean run"}</div>
         <div class="set-strip">${Array.from({ length: drill.reps || 5 }, (_, index) => `<div class="set-dot ${index < laps.length ? "on" : index === laps.length ? "now" : ""}"></div>`).join("")}</div>
       </div>
       <div class="action-dock">
-        <button class="btn-pop" data-action="speed-toggle">${timerState.running ? "STOP REP" : laps.length ? "START NEXT REP" : "START REP"} ⏱</button>
-        <button class="btn-pop" data-action="speed-save" ${laps.length ? "" : "disabled"} style="${laps.length ? "" : "opacity:.45"}">SAVE DRILL ✅</button>
+        <button class="btn-pop" data-action="speed-toggle">${timerState.running ? "STOP REP" : laps.length ? "START NEXT REP" : "START REP"}</button>
+        <button class="btn-pop" data-action="speed-save" ${laps.length ? "" : "disabled"} style="${laps.length ? "" : "opacity:.45"}">SAVE DRILL</button>
       </div>
     `;
   }
@@ -526,15 +745,15 @@ function renderPanel(drill, timerState, best) {
     return `
       <div class="timer-panel">
         <div class="rep">${repText}</div>
-        <div class="pr">${best ? `best ${best.valueLabel}` : "beat your best ⭐"}</div>
+        <div class="pr">${best ? `best ${escapeHtml(best.valueLabel)}` : ""}</div>
         <div class="clock">${formatClock(timerState.remainingSec)}</div>
         <div class="big-count">${timerState.count}</div>
         <div class="sub">${timerState.running ? "tap + every good rep" : "start the minute, then count reps"}</div>
       </div>
       <div class="action-dock">
-        <button class="btn-pop" data-action="reps-toggle">${timerState.running ? "PAUSE" : timerState.startedAt ? "RESUME" : "START"} ▶</button>
+        <button class="btn-pop" data-action="reps-toggle">${timerState.running ? "PAUSE" : timerState.startedAt ? "RESUME" : "START"}</button>
         <button class="btn-pop" data-action="reps-plus">ADD 1 GOOD REP</button>
-        <button class="btn-pop" data-action="reps-save" ${timerState.count ? "" : "disabled"} style="${timerState.count ? "" : "opacity:.45"}">SAVE SCORE ✅</button>
+        <button class="btn-pop" data-action="reps-save" ${timerState.count ? "" : "disabled"} style="${timerState.count ? "" : "opacity:.45"}">SAVE SCORE</button>
       </div>
     `;
   }
@@ -542,14 +761,14 @@ function renderPanel(drill, timerState, best) {
   return `
     <div class="timer-panel">
       <div class="rep">timer</div>
-      <div class="pr">${best ? `best ${best.valueLabel}` : "track your score ⭐"}</div>
+      <div class="pr">${best ? `best ${escapeHtml(best.valueLabel)}` : ""}</div>
       <div class="clock">${formatClock(timerState.remainingSec)}</div>
       <div class="sub">Do the full warm-up, then enter the score</div>
     </div>
     <div class="action-dock">
-      <button class="btn-pop" data-action="timer-toggle">${timerState.running ? "PAUSE TIMER" : "START TIMER"} ▶</button>
+      <button class="btn-pop" data-action="timer-toggle">${timerState.running ? "PAUSE TIMER" : "START TIMER"}</button>
       <input class="count-input" data-score-input type="number" inputmode="numeric" min="0" placeholder="How many ${drill.trackLabel || "reps"}?">
-      <button class="btn-pop" data-action="timer-save">SAVE SCORE ✅</button>
+      <button class="btn-pop" data-action="timer-save">SAVE SCORE</button>
     </div>
   `;
 }
@@ -768,24 +987,55 @@ function saveEntry(drill, entry) {
     section: drill.section,
     emoji: drill.emoji,
     createdAt: new Date().toISOString(),
+    clientId: newClientId(),
   };
-  state.records[drill.id] = [...entries, record].slice(-20);
+  state.records[drill.id] = [...entries, record];
   persistRecords();
   if (isPR) {
-    state.toast = `New best! ${record.valueLabel} 🏆`;
+    state.toast = `Best ${record.valueLabel}`;
+  }
+  if (state.player) {
+    account.saveEntry(record).catch(showError);
   }
 }
 
-function loadRecords() {
+function newClientId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function showError(error) {
+  state.toast = error.message;
+  render();
+}
+
+function cacheKey() {
+  return state.player ? `${STORAGE_KEY}:${state.player.id}` : STORAGE_KEY;
+}
+
+function readCache() {
   try {
-    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}");
+    return JSON.parse(window.localStorage.getItem(cacheKey()) || "{}");
   } catch {
     return {};
   }
 }
 
+async function loadRecords() {
+  state.records = readCache();
+  render();
+  if (!state.player) return;
+  try {
+    state.records = await account.loadRecords();
+    persistRecords();
+  } catch (error) {
+    state.toast = error.message;
+  }
+  render();
+}
+
 function persistRecords() {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
+  const capped = Object.fromEntries(Object.entries(state.records).map(([drillId, entries]) => [drillId, entries.slice(-CACHE_CAP)]));
+  window.localStorage.setItem(cacheKey(), JSON.stringify(capped));
 }
 
 function getEntries(drillId) {
@@ -801,7 +1051,7 @@ function getBest(drill) {
 
 function bestLabel(drill) {
   const best = getBest(drill);
-  return best ? `best ${best.valueLabel}` : "not tried";
+  return best ? `Best ${escapeHtml(best.valueLabel)}` : "";
 }
 
 function isLowerBetter(drill) {
@@ -822,15 +1072,6 @@ function isPersonalRecordFresh(drill) {
   return latest.createdAt === best?.createdAt;
 }
 
-function computeStreak() {
-  const days = new Set(
-    Object.values(state.records)
-      .flat()
-      .map((entry) => entry.createdAt.slice(0, 10)),
-  );
-  return days.size;
-}
-
 function getAllEntries() {
   return Object.values(state.records)
     .flat()
@@ -846,14 +1087,14 @@ function entriesThisWeek() {
 
 function instructionChips(drill) {
   const chips = [];
-  if (drill.kind === "speed") chips.push({ label: `🔁 ${drill.reps || 5} reps` });
-  if (drill.kind === "reps") chips.push({ label: `⏱ ${Math.round((drill.durationSec || 60) / 60)} min` });
-  if (drill.kind === "timer") chips.push({ label: `⏱ ${Math.round((drill.durationSec || 600) / 60)} min` });
+  if (drill.kind === "speed") chips.push({ label: `${drill.reps || 5} reps` });
+  if (drill.kind === "reps") chips.push({ label: `${Math.round((drill.durationSec || 60) / 60)} min` });
+  if (drill.kind === "timer") chips.push({ label: `${Math.round((drill.durationSec || 600) / 60)} min` });
   drill.subNotes?.forEach((note) => {
-    if (note.label) chips.push({ label: `💡 ${note.label}` });
+    if (note.label) chips.push({ label: `${note.label}` });
   });
   const setupLine = drill.notes.find((note) => note.startsWith("Setup:"));
-  if (setupLine) chips.push({ label: `🚧 ${trimPrefix(setupLine, "Setup:")}` });
+  if (setupLine) chips.push({ label: `${trimPrefix(setupLine, "Setup:")}` });
   return chips.slice(0, 4);
 }
 
@@ -892,12 +1133,6 @@ function sectionTagline(dayKey) {
   return "Ball Mastery + First Touch";
 }
 
-function daySummary(dayKey) {
-  if (dayKey === "day1") return "Tight touches, quick feet, and turning cleanly.";
-  if (dayKey === "day2") return "Speed dribbling, ball control, and one-touch work.";
-  return "Ball mastery, first touch, and finishing the cycle strong.";
-}
-
 function formatShortDateTime(value) {
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
@@ -907,35 +1142,14 @@ function formatShortDateTime(value) {
   }).format(new Date(value));
 }
 
-function formatDateHeading(value) {
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(`${value}T12:00:00`));
-}
-
 function formatDayLabel(dayKey) {
   return DAY_META[dayKey]?.label || dayKey;
-}
-
-function sectionDescription(section) {
-  if (section === "Dribbling") return "Move through the cones cleanly and fast.";
-  if (section === "Ball Mastery") return "Stay sharp on the ball and count quality reps.";
-  if (section === "First Touch" || section === "First Touch/Turns") return "Use the wall and turn with control.";
-  return "Follow the demo, then log your best score.";
 }
 
 function drillKindLabel(drill) {
   if (drill.kind === "speed") return "Timed speed drill";
   if (drill.kind === "reps") return "1-minute rep drill";
   return "Warm-up timer";
-}
-
-function drillSubtitle(drill) {
-  if (drill.kind === "speed") return "Run the pattern cleanly. Save your fastest rep.";
-  if (drill.kind === "reps") return "Start the minute. Tap every quality rep.";
-  return "Warm up first. Then save your best score.";
 }
 
 function renderInstructionRows(drill) {
@@ -961,14 +1175,14 @@ function renderInstructionRows(drill) {
 function renderProgressCard(drill, embedded = false) {
   const entries = getEntries(drill.id).slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const chartEntries = entries.slice(0, 6).reverse();
-  const chart = chartEntries.length ? renderTrendBars(drill, chartEntries) : `<div class="empty-state small">Save this drill a few times and the trend will show up here.</div>`;
+  const chart = chartEntries.length ? renderTrendBars(drill, chartEntries) : `<div class="empty-state small">No scores</div>`;
 
   return `
     <div class="${embedded ? "trend-card embedded-card" : "shell-card trend-card"}">
       <div class="section-row">
         <div>
           <div class="section-k">Progress</div>
-          <div class="section-title">How this drill is trending</div>
+          <div class="section-title">Scores</div>
         </div>
         <button class="ghost" data-nav="#/progress">All logs</button>
       </div>
@@ -976,7 +1190,7 @@ function renderProgressCard(drill, embedded = false) {
         ${chart}
       </div>
       <div class="history-list">
-        ${entries.length ? entries.slice(0, 5).map((entry, index) => renderHistoryEntry(entry, index === 0)).join("") : `<div class="empty-state small">No saved practice yet.</div>`}
+        ${entries.length ? entries.slice(0, 5).map((entry, index) => renderHistoryEntry(entry, index === 0)).join("") : `<div class="empty-state small">No saves</div>`}
       </div>
     </div>
   `;
@@ -1014,7 +1228,7 @@ function renderHistoryEntry(entry, isLatest) {
     <div class="history-entry">
       <div>
         <div class="history-title">${isLatest ? "Latest save" : "Saved practice"}</div>
-        <div class="history-meta">${escapeHtml(formatShortDateTime(entry.createdAt))} • ${escapeHtml(entry.dayLabel || formatDayLabel(entry.day))}</div>
+        <div class="history-meta">${escapeHtml(formatShortDateTime(entry.createdAt))} • ${escapeHtml(formatDayLabel(entry.day))}</div>
       </div>
       <div class="history-score">${escapeHtml(entry.valueLabel)}</div>
     </div>
@@ -1024,23 +1238,12 @@ function renderHistoryEntry(entry, isLatest) {
 function renderRecentEntry(entry) {
   return `
     <div class="recent-entry">
-      <div class="recent-emoji">${escapeHtml(entry.emoji || "⚽")}</div>
+
       <div class="recent-copy">
         <div class="recent-title">${escapeHtml(entry.drillName || "Practice")}</div>
-        <div class="recent-meta">${escapeHtml(entry.dayLabel || formatDayLabel(entry.day))} • ${escapeHtml(entry.section || "")} • ${escapeHtml(formatShortDateTime(entry.createdAt))}</div>
+        <div class="recent-meta">${escapeHtml(formatDayLabel(entry.day))} • ${escapeHtml(formatShortDateTime(entry.createdAt))}</div>
       </div>
       <div class="recent-score">${escapeHtml(entry.valueLabel)}</div>
-    </div>
-  `;
-}
-
-function renderDateGroup(date, items) {
-  return `
-    <div class="date-group">
-      <div class="date-head">${escapeHtml(formatDateHeading(date))}<span>${items.length} save${items.length === 1 ? "" : "s"}</span></div>
-      <div class="date-items">
-        ${items.slice(0, 6).map(renderRecentEntry).join("")}
-      </div>
     </div>
   `;
 }
