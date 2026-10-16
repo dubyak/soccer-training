@@ -245,3 +245,72 @@ export function mergeByClientId(serverRecords, localRecords) {
 export function shouldClearGuest(uploadSucceeded) {
   return uploadSucceeded === true;
 }
+
+function copyQueue(queue) {
+  const next = {};
+  if (!queue || typeof queue !== "object") return next;
+  for (const [userId, entries] of Object.entries(queue)) {
+    if (typeof userId !== "string" || !userId || !Array.isArray(entries)) continue;
+    next[userId] = entries.map((entry) => ({ ...entry }));
+  }
+  return next;
+}
+
+export function readPendingQueue(raw) {
+  let value = raw;
+  if (typeof raw === "string") {
+    try {
+      value = JSON.parse(raw || "{}");
+    } catch {
+      return {};
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const queue = {};
+  for (const [userId, entries] of Object.entries(value)) {
+    if (typeof userId !== "string" || !userId || !Array.isArray(entries)) continue;
+    const kept = [];
+    for (const entry of entries) {
+      if (!entry || typeof entry !== "object") continue;
+      if (typeof entry.clientId !== "string" || !entry.clientId) continue;
+      const ownerId = typeof entry.ownerId === "string" && entry.ownerId ? entry.ownerId : userId;
+      if (ownerId !== userId) continue;
+      kept.push({ ...entry, ownerId });
+    }
+    if (kept.length) queue[userId] = kept;
+  }
+  return queue;
+}
+
+export function pendingForUser(queue, userId) {
+  if (typeof userId !== "string" || !userId) return [];
+  const list = copyQueue(queue)[userId];
+  return Array.isArray(list) ? list.filter((entry) => entry.ownerId === userId) : [];
+}
+
+export function uploadUserId(entry, currentUserId) {
+  if (!entry || typeof currentUserId !== "string" || !currentUserId) return null;
+  if (entry.ownerId !== currentUserId) return null;
+  return currentUserId;
+}
+
+export function queuePending(queue, entry) {
+  const next = copyQueue(queue);
+  if (!entry || typeof entry.ownerId !== "string" || !entry.ownerId) return next;
+  if (typeof entry.clientId !== "string" || !entry.clientId) return next;
+  const list = next[entry.ownerId] || [];
+  if (!list.some((item) => item.clientId === entry.clientId)) {
+    list.push({ ...entry, ownerId: entry.ownerId });
+  }
+  next[entry.ownerId] = list;
+  return next;
+}
+
+export function dropPending(queue, userId, clientId) {
+  const next = copyQueue(queue);
+  if (!userId || !Array.isArray(next[userId])) return next;
+  const list = next[userId].filter((item) => item.clientId !== clientId);
+  if (list.length) next[userId] = list;
+  else delete next[userId];
+  return next;
+}

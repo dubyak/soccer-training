@@ -1,11 +1,60 @@
--- Stop and fix rows before applying if this count is not zero.
--- select count(*) from public.entries where score <= 0;
+-- Safe to re-run. Does not delete rows and does not abort on old scores.
+-- received_at is server time. A client value is overwritten on insert and frozen on update.
+-- Preflight, optional:
+--   select count(*) from public.entries where score <= 0;
+--   select count(*) from public.entries where received_at is null;
 
 alter table public.entries
-  add column received_at timestamptz not null default now();
+  add column if not exists received_at timestamptz;
+
+update public.entries
+  set received_at = coalesce(created_at, pg_catalog.now())
+  where received_at is null;
 
 alter table public.entries
-  add constraint entries_score_positive check (score > 0);
+  alter column received_at set default now();
+
+alter table public.entries
+  alter column received_at set not null;
+
+create or replace function public.set_entry_received_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.received_at := pg_catalog.now();
+  else
+    new.received_at := old.received_at;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists entries_set_received_at on public.entries;
+
+create trigger entries_set_received_at
+  before insert or update on public.entries
+  for each row
+  execute function public.set_entry_received_at();
+
+do $$
+declare
+  bad_count integer;
+begin
+  select count(*) into bad_count from public.entries where score <= 0;
+  raise notice 'entries with score <= 0: %', bad_count;
+  alter table public.entries drop constraint if exists entries_score_positive;
+  if bad_count = 0 then
+    alter table public.entries
+      add constraint entries_score_positive check (score > 0);
+  else
+    alter table public.entries
+      add constraint entries_score_positive check (score > 0) not valid;
+  end if;
+end
+$$;
 
 -- created_at stays a client timestamp. Do not constrain it to the server clock.
 

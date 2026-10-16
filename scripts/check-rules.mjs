@@ -13,9 +13,14 @@ import {
   chooseSessionKey,
   movedCopy,
   nextClip,
+  dropPending,
   mergeByClientId,
   missingClientIds,
   parseCache,
+  pendingForUser,
+  queuePending,
+  readPendingQueue,
+  uploadUserId,
   scoreDecision,
   shouldClearGuest,
   showTeamForms,
@@ -161,9 +166,38 @@ assert.deepEqual(missingClientIds([{ clientId: "server" }], [{ clientId: "server
 assert.equal(shouldClearGuest(false), false);
 assert.equal(shouldClearGuest(true), true);
 
+let queue = queuePending({}, { clientId: "a", score: 4, ownerId: "user-a" });
+queue = queuePending(queue, { clientId: "b", score: 5, ownerId: "user-b" });
+queue = queuePending(queue, { clientId: "a", score: 9, ownerId: "user-a" });
+assert.deepEqual(pendingForUser(queue, "user-a").map((entry) => entry.clientId), ["a"]);
+assert.equal(pendingForUser(queue, "user-a")[0].score, 4);
+assert.equal(uploadUserId(pendingForUser(queue, "user-a")[0], "user-b"), null);
+assert.equal(uploadUserId(pendingForUser(queue, "user-a")[0], "user-a"), "user-a");
+assert.equal(uploadUserId({ clientId: "loose", score: 1 }, "user-a"), null);
+const reloaded = readPendingQueue(JSON.stringify(queue));
+assert.equal(pendingForUser(reloaded, "user-b")[0].clientId, "b");
+assert.equal(pendingForUser(reloaded, "user-b")[0].ownerId, "user-b");
+const poisoned = readPendingQueue({ "user-a": [{ clientId: "stolen", score: 1, ownerId: "user-b" }] });
+assert.equal(pendingForUser(poisoned, "user-a").length, 0);
+assert.equal(pendingForUser(poisoned, "user-b").length, 0);
+const keptOther = dropPending(reloaded, "user-a", "a");
+assert.equal(pendingForUser(keptOther, "user-a").length, 0);
+assert.equal(pendingForUser(keptOther, "user-b")[0].clientId, "b");
+assert.deepEqual(queuePending({}, { clientId: "x", score: 1 }), {});
+
 const sql = readFileSync(new URL("../supabase/migrations/20261016140000_entry_guards.sql", import.meta.url), "utf8");
 assert.match(sql, /score > 0/);
-assert.match(sql, /received_at timestamptz not null default now\(\)/);
+assert.match(sql, /add column if not exists received_at timestamptz/i);
+assert.match(sql, /set received_at = coalesce\(created_at, pg_catalog\.now\(\)\)/i);
+assert.match(sql, /alter column received_at set default now\(\)/i);
+assert.match(sql, /alter column received_at set not null/i);
+assert.match(sql, /new\.received_at := pg_catalog\.now\(\)/);
+assert.match(sql, /new\.received_at := old\.received_at/);
+assert.match(sql, /drop trigger if exists entries_set_received_at/i);
+assert.match(sql, /raise notice 'entries with score <= 0: %'/);
+assert.match(sql, /drop constraint if exists entries_score_positive/i);
+assert.match(sql, /check \(score > 0\) not valid/i);
+assert.doesNotMatch(sql, /add column received_at timestamptz not null/i);
 assert.match(sql, /revoke update \(username\) on public\.profiles from authenticated, anon/i);
 assert.match(sql, /alter table storage\.objects enable row level security/i);
 assert.match(sql, /received_at >= now\(\) - interval '7 days'/);

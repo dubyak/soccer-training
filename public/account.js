@@ -1,8 +1,19 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.118.0";
 import { supabasePublic } from "/config.js";
-import { mergeByClientId, missingClientIds, parseCache, shouldClearGuest } from "/rules.js";
+import {
+  dropPending,
+  mergeByClientId,
+  missingClientIds,
+  parseCache,
+  pendingForUser,
+  queuePending,
+  readPendingQueue,
+  shouldClearGuest,
+  uploadUserId,
+} from "/rules.js";
 
 const LEGACY_KEY = "soccer-training-v1";
+const PENDING_KEY = "soccer-training-pending-v1";
 const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
 const MIN_PASSWORD = 6;
 const AVATAR_BUCKET = "avatars";
@@ -200,14 +211,27 @@ function toEntry(row) {
 }
 
 const PAGE_SIZE = 1000;
-let pending = [];
+
+function readQueue() {
+  try {
+    return readPendingQueue(window.localStorage.getItem(PENDING_KEY));
+  } catch {
+    return {};
+  }
+}
+
+function writeQueue(queue) {
+  window.localStorage.setItem(PENDING_KEY, JSON.stringify(queue));
+}
 
 async function upsertEntries(entries, userId) {
   const id = userId || (await currentPlayer())?.id;
   if (!id) throw new Error("Sign in first.");
+  const owned = entries.filter((entry) => !entry.ownerId || entry.ownerId === id);
+  if (!owned.length) return;
   const { error } = await supabase
     .from("entries")
-    .upsert(entries.map((entry) => toRow(id, entry)), { onConflict: "user_id,client_id", ignoreDuplicates: true });
+    .upsert(owned.map((entry) => toRow(id, entry)), { onConflict: "user_id,client_id", ignoreDuplicates: true });
   fail(error, "Could not save to your account.");
 }
 
@@ -260,16 +284,23 @@ export async function loadRecords() {
       failedGuest = missing;
     }
   }
+  let queue = readQueue();
   const stillPending = [];
-  for (const entry of pending) {
-    if (serverEntries.some((row) => row.clientId === entry.clientId)) continue;
+  for (const entry of pendingForUser(queue, player.id)) {
+    if (serverEntries.some((row) => row.clientId === entry.clientId)) {
+      queue = dropPending(queue, player.id, entry.clientId);
+      continue;
+    }
+    const uploadAs = uploadUserId(entry, player.id);
+    if (!uploadAs) continue;
     try {
-      await upsertEntries([entry], player.id);
+      await upsertEntries([entry], uploadAs);
+      queue = dropPending(queue, player.id, entry.clientId);
     } catch {
       stillPending.push(entry);
     }
   }
-  pending = stillPending;
+  writeQueue(queue);
   const local = groupEntries([...failedGuest, ...stillPending]);
   return mergeByClientId(groupEntries(serverEntries), local);
 }
@@ -277,11 +308,12 @@ export async function loadRecords() {
 export async function saveEntry(entry, userId) {
   const playerId = userId || (await currentPlayer())?.id;
   if (!playerId) throw new Error("Sign in first.");
+  const owned = { ...entry, ownerId: playerId };
   try {
-    await upsertEntries([entry], playerId);
-    pending = pending.filter((item) => item.clientId !== entry.clientId);
+    await upsertEntries([owned], playerId);
+    writeQueue(dropPending(readQueue(), playerId, owned.clientId));
   } catch (error) {
-    if (!pending.some((item) => item.clientId === entry.clientId)) pending.push(entry);
+    writeQueue(queuePending(readQueue(), owned));
     throw error;
   }
 }
