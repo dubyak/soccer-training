@@ -16,6 +16,7 @@ import {
   countsThisWeek,
   dropPending,
   finishPendingRetry,
+  saveFailureDisposition,
   mergeByClientId,
   missingClientIds,
   parseCache,
@@ -168,6 +169,21 @@ const merged = mergeByClientId(server, local);
 assert.deepEqual(merged.drill.map((entry) => entry.clientId), ["server", "pending"]);
 assert.equal(mergeByClientId(merged, local).drill.length, 2);
 assert.deepEqual(missingClientIds([{ clientId: "server" }], [{ clientId: "server" }, { clientId: "guest" }]).map((entry) => entry.clientId), ["guest"]);
+const imported = {
+  clientId: "day1-roll-touch|2026-08-01T15:00:00.000Z|9",
+  drillId: "day1-roll-touch",
+  createdAt: "2026-08-01T15:00:00.000Z",
+  score: 9,
+};
+const queuedGuest = {
+  clientId: "ab12",
+  drillId: "day1-roll-touch",
+  createdAt: "2026-08-01T15:00:00.000Z",
+  score: 9,
+};
+assert.deepEqual(missingClientIds([imported], [queuedGuest]), []);
+assert.equal(missingClientIds([queuedGuest], [{ ...imported, clientId: imported.clientId }]).length, 0);
+assert.equal(missingClientIds([imported], [{ ...queuedGuest, createdAt: "2026-08-02T15:00:00.000Z" }]).length, 1);
 assert.equal(shouldClearGuest(false), false);
 assert.equal(shouldClearGuest(true), true);
 
@@ -202,6 +218,16 @@ assert.deepEqual(
   pendingForUser(finishPendingRetry(during, "user-a", "a", false), "user-a").map((entry) => entry.clientId),
   ["a", "b", "c"],
 );
+assert.deepEqual(
+  pendingForUser(finishPendingRetry(during, "user-a", "a", "permanent"), "user-a").map((entry) => entry.clientId),
+  ["b", "c"],
+);
+assert.equal(saveFailureDisposition({ code: "23514", message: "check" }, 400), "permanent");
+assert.equal(saveFailureDisposition({ code: "23514", message: "check" }, undefined), "permanent");
+assert.equal(saveFailureDisposition({ message: "nope" }, 422), "permanent");
+assert.equal(saveFailureDisposition({ message: "down" }, 503), "retry");
+assert.equal(saveFailureDisposition({ message: "offline" }, 0), "retry");
+assert.equal(saveFailureDisposition(null, 201), "ok");
 const weekNow = new Date("2026-10-16T12:00:00.000Z");
 assert.equal(practiceInstant("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-08-01T00:00:00.000Z");
 assert.equal(practiceInstant("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-10-16T12:00:00.000Z");
