@@ -24,44 +24,6 @@
       "trackLabel": "juggles"
     },
     {
-      "id": "warmup-demo-video",
-      "day": "warmup",
-      "section": "Warm-Up",
-      "name": "DEMO Video:",
-      "emoji": "\u26bd",
-      "video": null,
-      "notes": [
-        "Do this every day and track your highest score. Work on improving your score every day. Please send me your new highest score along with a video so I can keep a track of scores!",
-        "Setup: Create a 5x5 yd box using cones",
-        "Time: Do this as a warmup for around 10 minutes",
-        "Freestyle juggle trying to use all parts of your body and BOTH feet to keep the ball up in the air. Goal is to use as many different body parts and drop the ball as few times as possible while staying inside the box. If you are new to juggling please refer to the beginner video where you can work on your technique by letting the ball bounce in between juggles."
-      ],
-      "subNotes": [],
-      "kind": "timer",
-      "durationSec": 600,
-      "trackAs": "count",
-      "trackLabel": "juggles"
-    },
-    {
-      "id": "warmup-beginner-video",
-      "day": "warmup",
-      "section": "Warm-Up",
-      "name": "Beginner Video:",
-      "emoji": "\u26bd",
-      "video": null,
-      "notes": [
-        "Do this every day and track your highest score. Work on improving your score every day. Please send me your new highest score along with a video so I can keep a track of scores!",
-        "Setup: Create a 5x5 yd box using cones",
-        "Time: Do this as a warmup for around 10 minutes",
-        "Freestyle juggle trying to use all parts of your body and BOTH feet to keep the ball up in the air. Goal is to use as many different body parts and drop the ball as few times as possible while staying inside the box. If you are new to juggling please refer to the beginner video where you can work on your technique by letting the ball bounce in between juggles."
-      ],
-      "subNotes": [],
-      "kind": "timer",
-      "durationSec": 600,
-      "trackAs": "count",
-      "trackLabel": "juggles"
-    },
-    {
       "id": "day1-inside-outside-one-foot-dribbling",
       "day": "day1",
       "section": "Dribbling",
