@@ -430,8 +430,8 @@ function renderProgress(drillId) {
     <main class="page progress-view">
       ${renderAppBar("progress")}
       <div class="title-row">
-        <h1>${focus ? escapeHtml(focus.name) : "Your saves"}</h1>
-        <div class="meta">${entries.length} saves</div>
+        <h1>Progress</h1>
+        <div class="meta">${focus ? `${escapeHtml(focus.name)} · ` : ""}${entries.length} saves</div>
       </div>
       <div class="stats progress-stats">
         <div class="stat shell-card">
@@ -450,7 +450,6 @@ function renderProgress(drillId) {
         </button>` : `<div class="stat shell-card"><div class="stat-k">Latest practice</div><div class="stat-v">None yet</div></div>`}
       </div>
       <section class="shell-card progress-card">
-        <div class="section-title">Practice log</div>
         <div class="recent-list full">
           ${entries.length ? entries.map(renderRecentEntry).join("") : `<div class="empty-state">No practice saved yet</div>`}
         </div>

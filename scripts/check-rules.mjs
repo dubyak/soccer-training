@@ -207,6 +207,11 @@ assert.equal(countsThisWeek("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000
 assert.equal(countsThisWeek("2026-10-15T12:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), true);
 assert.equal(countsThisWeek("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), true);
 
+const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+assert.match(appSource, /<h1>Progress<\/h1>/);
+assert.doesNotMatch(appSource, /Your saves/);
+assert.doesNotMatch(appSource, /Practice log/);
+
 const sql = readFileSync(new URL("../supabase/migrations/20261016140000_entry_guards.sql", import.meta.url), "utf8");
 assert.match(sql, /score > 0/);
 assert.match(sql, /add column if not exists received_at timestamptz/i);

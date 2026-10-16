@@ -424,7 +424,7 @@ try {
   const esm = await evaluate(send, `performance.getEntriesByType("resource").some((entry) => entry.name.includes("esm.sh"))`);
   note({
     name: "progress-copy",
-    pass: heading === "Your saves" && view.text.includes("saves this week") && view.text.includes("17 juggles") && stacked && !esm && view.tabs.some((tab) => tab.text === "Progress"),
+    pass: heading === "Progress" && !view.text.includes("Your saves") && !view.text.includes("Practice log") && view.text.includes("saves this week") && view.text.includes("17 juggles") && stacked && !esm && view.tabs.some((tab) => tab.text === "Progress"),
     file: await shot(send, path.join(outDir, "progress-phone.png")),
   });
 
