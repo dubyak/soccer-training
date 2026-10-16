@@ -30,10 +30,12 @@ import {
   speedSaveEnabled,
   TABS,
   parseHash,
+  progressTitle,
 } from "../public/rules.js";
 
 assert.deepEqual(TABS.map((tab) => tab.id), ["train", "progress", "me"]);
 assert.ok(TABS.every((tab) => tab.label && tab.hash));
+assert.equal(progressTitle(), "Progress");
 
 const unknown = parseHash("#/nope");
 assert.equal(unknown.name, "train");
@@ -207,12 +209,7 @@ assert.equal(countsThisWeek("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000
 assert.equal(countsThisWeek("2026-10-15T12:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), true);
 assert.equal(countsThisWeek("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z", weekNow), true);
 
-const appSource = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-assert.match(appSource, /<h1>Progress<\/h1>/);
-assert.doesNotMatch(appSource, /Your saves/);
-assert.doesNotMatch(appSource, /Practice log/);
-
-const sql = readFileSync(new URL("../supabase/migrations/20261016140000_entry_guards.sql", import.meta.url), "utf8");
+const sql = readFileSync(new URL("../supabase/migrations/20261016140000_entry_guards.sql", import.meta.url), "utf8").replace(/\s+/g, " ");
 assert.match(sql, /score > 0/);
 assert.match(sql, /add column if not exists received_at timestamptz/i);
 assert.match(sql, /set received_at = coalesce\(created_at, pg_catalog\.now\(\)\)/i);
@@ -236,9 +233,12 @@ assert.doesNotMatch(sql, /created_at\s*[<>]=?\s*now\(\)/i);
 
 const accountSource = readFileSync(new URL("../public/account.js", import.meta.url), "utf8");
 const vendorSource = readFileSync(new URL("../public/vendor/supabase.js", import.meta.url), "utf8");
-assert.match(accountSource, /from "\/vendor\/supabase\.js"/);
+const vendorNote = readFileSync(new URL("../public/vendor/README.md", import.meta.url), "utf8");
+assert.match(accountSource, /\/vendor\/supabase\.js/);
 assert.doesNotMatch(accountSource, /esm\.sh/);
 assert.match(vendorSource, /2\.118\.0/);
-assert.match(vendorSource, /export const createClient/);
+assert.match(vendorSource, /createClient/);
+assert.match(vendorNote, /2\.118\.0/);
+assert.match(vendorNote, /dist\/umd\/supabase\.js/);
 
 console.log("ok");

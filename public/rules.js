@@ -4,6 +4,10 @@ export const TABS = [
   { id: "me", label: "Me", hash: "#/me" },
 ];
 
+export function progressTitle() {
+  return TABS.find((tab) => tab.id === "progress").label;
+}
+
 const DAYS = new Set(["warmup", "day1", "day2", "day3"]);
 
 function decodePart(value) {

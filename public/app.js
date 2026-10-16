@@ -18,6 +18,7 @@ import {
   speedSaveEnabled,
   TABS,
   parseHash,
+  progressTitle,
 } from "/rules.js";
 
 const app = document.getElementById("app");
@@ -430,7 +431,7 @@ function renderProgress(drillId) {
     <main class="page progress-view">
       ${renderAppBar("progress")}
       <div class="title-row">
-        <h1>Progress</h1>
+        <h1>${progressTitle()}</h1>
         <div class="meta">${focus ? `${escapeHtml(focus.name)} · ` : ""}${entries.length} saves</div>
       </div>
       <div class="stats progress-stats">
