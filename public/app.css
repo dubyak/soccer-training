@@ -89,10 +89,32 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
   font-weight: 800;
   white-space: nowrap;
 }
-.session-list { display: flex; flex-direction: column; gap: 10px; }
-.session { background: var(--card); padding: 14px 16px; flex-wrap: wrap; }
-.session strong { font-weight: 800; }
+.session-list { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.session {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 96px;
+  padding: 16px 16px 16px 22px;
+  background: var(--card);
+  overflow: hidden;
+}
+.session::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  background: var(--rail, var(--ink));
+}
+.session.day1 { --rail: #e56a5c; }
+.session.day2 { --rail: #1aa39a; }
+.session.day3 { --rail: #7d68d4; }
+.session span { font-weight: 800; color: var(--rail, var(--ink)); }
+.session strong { font-size: 18px; font-weight: 800; }
 .session em { font-style: normal; color: var(--muted); font-weight: 700; }
+.moved-notice { padding: 12px 14px; border-radius: 16px; background: var(--sun); font-weight: 800; }
 .recent-block, .account-card, .progress-card { padding: 16px 18px; }
 .section-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .recent-list { display: flex; flex-direction: column; }
@@ -273,6 +295,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
   .day-view .drills { grid-template-columns: 1fr; }
   .instruction-row { grid-template-columns: 1fr; }
   .hero { flex-wrap: wrap; }
+}
+@media (min-width: 800px) {
+  .session-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (min-width: 1400px) {
   .home, .progress-view, .me-view { max-width: 1200px; }

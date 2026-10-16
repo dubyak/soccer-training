@@ -1,5 +1,5 @@
 import * as account from "/account.js";
-import { parseHash, showTeamForms, TABS } from "/rules.js";
+import { chooseSessionKey, movedCopy, parseHash, showTeamForms, TABS } from "/rules.js";
 
 const app = document.getElementById("app");
 const STORAGE_KEY = "soccer-training-v1";
@@ -24,6 +24,7 @@ const state = {
     formError: null,
     photoStatus: null,
     teamEditor: false,
+    movedNotice: null,
   },
   timer: {
     intervalId: null,
@@ -42,6 +43,7 @@ let ready = false;
 function commitRoute() {
   const route = parseHash(window.location.hash);
   if (route.redirect && window.location.hash !== route.redirect) {
+    if (route.moved) state.ui.movedNotice = movedCopy(route.moved);
     window.location.hash = route.redirect;
     return false;
   }
@@ -52,6 +54,7 @@ function commitRoute() {
 window.addEventListener("hashchange", () => {
   stopTimer();
   if (!commitRoute() || !ready) return;
+  if (state.route.name !== "me") state.ui.movedNotice = null;
   state.ui.formError = null;
   state.ui.photoStatus = null;
   render();
@@ -236,8 +239,7 @@ function render() {
 const SESSION_KEYS = ["day1", "day2", "day3"];
 
 function nextSessionKey() {
-  const latest = getAllEntries().find((entry) => SESSION_KEYS.includes(entry.day));
-  return latest ? SESSION_KEYS[(SESSION_KEYS.indexOf(latest.day) + 1) % SESSION_KEYS.length] : SESSION_KEYS[0];
+  return chooseSessionKey(getAllEntries(), state.drills, new Date());
 }
 
 function savedToday(drill) {
@@ -269,7 +271,7 @@ function renderHome() {
       </button>
       <div class="session-list">
         ${SESSION_KEYS.map((key) => `
-          <button class="session" data-nav="#/day/${key}">
+          <button class="session ${key}" data-nav="#/day/${key}">
             <span>${escapeHtml(DAY_META[key].label)}</span>
             <strong>${escapeHtml(sectionTagline(key))}</strong>
             <em>${state.drills.filter((drill) => drill.day === key).length} drills</em>
@@ -474,6 +476,7 @@ function renderMe() {
     <main class="page me-view">
       ${renderAppBar("me")}
       <h1>Me</h1>
+      ${state.ui.movedNotice ? `<div class="moved-notice" role="status">${escapeHtml(state.ui.movedNotice)}</div>` : ""}
       ${state.ui.formError ? `<div class="form-error" role="alert">${escapeHtml(state.ui.formError)}</div>` : ""}
       <section class="shell-card account-card">
         <div class="section-title">Profile</div>
