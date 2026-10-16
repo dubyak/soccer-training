@@ -4,7 +4,7 @@ Train is the home tab. It shows the next drill and the three sessions.
 
 ## Sub-features
 
-- `train-open` shows Next up and Session 1, Session 2, and Session 3.
+- `train-open` shows Next up and three colored session cards. A session started today stays next up until its drills are saved.
 - `train-tabs` shows Train, Progress, and Me on one row.
 
 ## How to get to it (user POV)
