@@ -27,4 +27,4 @@ The image listens on `$PORT` (default 8080), matching the previous Railway deplo
 - `nginx.conf` — nginx server block (SPA fallback + long cache for assets)
 - `Dockerfile` — `nginx:alpine` with PORT-aware entrypoint
 
-Videos are stored with Git LFS.
+The drill videos in `public/videos/` are ordinary Git files. A checkout does not need Git LFS.
