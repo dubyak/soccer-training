@@ -322,15 +322,21 @@ try {
     file: await shot(send, path.join(outDir, "reject-score.png")),
   });
 
+  await send("Page.reload", { ignoreCache: true });
+  await waitFor(send, `document.querySelector("[data-score-input]")`);
+  await evaluate(send, `localStorage.clear()`);
+  await send("Page.reload", { ignoreCache: true });
+  await waitFor(send, `document.querySelector("[data-score-input]")`);
   const beforeDuplicate = await countEntries();
   await evaluate(send, `document.querySelector("[data-score-input]").value = "9"`);
   await clickText("SAVE SCORE");
   const clearedScore = await evaluate(send, `document.querySelector("[data-score-input]").value`);
+  const afterFirst = await countEntries();
   await clickText("SAVE SCORE");
   view = await evaluate(send, measureExpression);
   note({
     name: "score-cleared",
-    pass: clearedScore === "" && await countEntries() === beforeDuplicate + 1 && view.text.includes("Enter a score to save.") && view.text.includes("9 juggles"),
+    pass: clearedScore === "" && afterFirst === beforeDuplicate + 1 && await countEntries() === afterFirst && view.text.includes("Enter a score to save.") && view.text.includes("9 juggles"),
     file: await shot(send, path.join(outDir, "score-cleared.png")),
   });
 
