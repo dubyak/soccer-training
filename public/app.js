@@ -1,4 +1,4 @@
-import * as account from "/account.js";
+import * as account from "/account.js?v=__ASSET__";
 import {
   mergeByClientId,
   afterHashChange,
@@ -19,7 +19,7 @@ import {
   TABS,
   parseHash,
   progressTitle,
-} from "/rules.js";
+} from "/rules.js?v=__ASSET__";
 
 const app = document.getElementById("app");
 const STORAGE_KEY = "soccer-training-v1";

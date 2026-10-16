@@ -1,5 +1,5 @@
-import { createClient } from "/vendor/supabase.js";
-import { supabasePublic } from "/config.js";
+import { createClient } from "/vendor/supabase.js?v=__ASSET__";
+import { supabasePublic } from "/config.js?v=__ASSET__";
 import {
   finishPendingRetry,
   mergeByClientId,
@@ -10,7 +10,7 @@ import {
   readPendingQueue,
   shouldClearGuest,
   uploadUserId,
-} from "/rules.js";
+} from "/rules.js?v=__ASSET__";
 
 const LEGACY_KEY = "soccer-training-v1";
 const PENDING_KEY = "soccer-training-pending-v1";
