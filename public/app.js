@@ -251,6 +251,10 @@ function render() {
   restorePlayingVideo(keptVideo);
   state.ui.renderedRoute = routeKey();
 
+  if (state.toast && state.route.name !== "drill") {
+    state.toast = null;
+    window.clearTimeout(state.toastTimer);
+  }
   document.querySelectorAll(".pr-toast").forEach((node) => node.remove());
   document.querySelectorAll(".storage-error").forEach((node) => node.remove());
   if (state.ui.storageError) {
