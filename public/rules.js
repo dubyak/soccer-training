@@ -334,9 +334,17 @@ export function dropPending(queue, userId, clientId) {
   return next;
 }
 
+export function saveFailureDisposition(error, status) {
+  if (!error) return "ok";
+  const http = Number(status);
+  const code = String(error.code || "");
+  if ((http >= 400 && http < 500) || code === "23514") return "permanent";
+  return "retry";
+}
+
 export function finishPendingRetry(latest, userId, clientId, uploaded) {
-  if (!uploaded) return copyQueue(latest);
-  return dropPending(latest, userId, clientId);
+  if (uploaded === true || uploaded === "permanent") return dropPending(latest, userId, clientId);
+  return copyQueue(latest);
 }
 
 export function practiceInstant(createdAt, receivedAt) {

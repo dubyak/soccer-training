@@ -1044,9 +1044,10 @@ async function loadRecords() {
   render();
   if (!state.player) return;
   try {
-    const remote = await account.loadRecords();
+    const loaded = await account.loadRecords();
     if (ticket !== loadTicket) return;
-    state.records = mergeByClientId(remote, state.records);
+    state.records = mergeByClientId(loaded.records, state.records);
+    if (loaded.notices?.length) state.toast = loaded.notices[0];
     persistRecords();
   } catch (error) {
     if (ticket !== loadTicket) return;

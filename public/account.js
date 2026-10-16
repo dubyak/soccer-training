@@ -8,6 +8,7 @@ import {
   pendingForUser,
   queuePending,
   readPendingQueue,
+  saveFailureDisposition,
   shouldClearGuest,
   storageFailureMessage,
   uploadUserId,
@@ -111,8 +112,11 @@ async function playerFrom(user) {
   };
 }
 
-function fail(error, fallback) {
-  if (error) throw new Error(error.message || fallback);
+function fail(error, fallback, status) {
+  if (!error) return;
+  const failure = new Error(error.message || fallback);
+  failure.permanent = saveFailureDisposition(error, status) === "permanent";
+  throw failure;
 }
 
 export async function currentPlayer() {
@@ -248,10 +252,10 @@ async function upsertEntries(entries, userId) {
   if (!id) throw new Error("Sign in first.");
   const owned = entries.filter((entry) => !entry.ownerId || entry.ownerId === id);
   if (!owned.length) return;
-  const { error } = await supabase
+  const { error, status } = await supabase
     .from("entries")
     .upsert(owned.map((entry) => toRow(id, entry)), { onConflict: "user_id,client_id", ignoreDuplicates: true });
-  fail(error, "Could not save to your account.");
+  fail(error, "Could not save to your account.", status);
 }
 
 function legacyEntries() {
@@ -288,10 +292,11 @@ async function fetchEntries() {
 
 export async function loadRecords() {
   const player = await currentPlayer();
-  if (!player) return {};
+  if (!player) return { records: {}, notices: [] };
   let serverEntries = await fetchEntries();
   const guest = legacyEntries();
   const missing = missingClientIds(serverEntries, guest);
+  const notices = [];
   let failedGuest = [];
   if (guest.length && !missing.length && shouldClearGuest(true)) {
     window.localStorage.removeItem(LEGACY_KEY);
@@ -300,8 +305,12 @@ export async function loadRecords() {
       await upsertEntries(missing, player.id);
       if (shouldClearGuest(true)) window.localStorage.removeItem(LEGACY_KEY);
       serverEntries = await fetchEntries();
-    } catch {
+    } catch (error) {
       failedGuest = missing;
+      if (error.permanent) {
+        notices.push(error.message);
+        window.localStorage.removeItem(LEGACY_KEY);
+      }
     }
   }
   const stillPending = [];
@@ -313,15 +322,20 @@ export async function loadRecords() {
         try {
           await upsertEntries([entry], uploadAs);
           uploaded = true;
-        } catch {
-          stillPending.push(entry);
+        } catch (error) {
+          if (error.permanent) {
+            uploaded = "permanent";
+            notices.push(error.message);
+          } else {
+            stillPending.push(entry);
+          }
         }
       }
     }
     writeQueue(finishPendingRetry(readQueue(), player.id, entry.clientId, uploaded));
   }
   const local = groupEntries([...failedGuest, ...stillPending]);
-  return mergeByClientId(groupEntries(serverEntries), local);
+  return { records: mergeByClientId(groupEntries(serverEntries), local), notices };
 }
 
 export async function saveEntry(entry, userId) {
@@ -332,7 +346,11 @@ export async function saveEntry(entry, userId) {
   try {
     await upsertEntries([owned], playerId);
   } catch (error) {
-    if (queued === "held" && !error.permanent) throw new Error(storageFailureMessage());
+    if (error.permanent) {
+      writeQueue(finishPendingRetry(readQueue(), playerId, owned.clientId, "permanent"));
+      throw error;
+    }
+    if (queued === "held") throw new Error(storageFailureMessage());
     throw error;
   }
   writeQueue(finishPendingRetry(readQueue(), playerId, owned.clientId, true));
