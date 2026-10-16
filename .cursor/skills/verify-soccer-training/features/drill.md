@@ -24,6 +24,12 @@ Preconditions:
 
 - **Save a score.** On the warm-up, type `17` in `[data-score-input]` and choose `SAVE SCORE`.
 - **Reload.** Load the same hash again. The page reads `17 juggles`, and `localStorage["soccer-training-v1"]["warmup-juggling"]` contains `score: 17`.
+- **Leave a running timer.** Choose `START TIMER`, then Train, then the warm-up again. The button reads `START TIMER` and the log did not gain a row.
+- **Keep a draft.** Type `12` and choose `START TIMER`. The field still reads `12`.
+- **Blank save.** Clear the field and choose `SAVE SCORE`. The footer reads `Enter a score to save.` and the log is unchanged. `0` and `-3` do not save and do not show that sentence.
+- **Sets.** On `day2-sole-touch-box-one-foot`, Add 1 before Start leaves the count at 0. Start, Add 1, and Save moves the label to set 2 and clears the count.
+- **Speed.** On the five-rep dribble, a sixth start stays disabled, and Save stays disabled while a rep is running.
+- **Beginner.** Choose the Beginner chip. The video `src` contains `FreestyleBoxBeginner`. Choose it again and the drill video returns.
 - **Check the footer.** At 390x844, 844x390, 820x1180, 1180x820, and 1440x900, every node in `.dock .action-dock` is inside the viewport and does not intersect `.video-frame`.
 - **Empty video.** The coming-soon drill has no `.play` button.
 - **Proof.** `save-*.png`, `reload-*.png`, and `drill-*.png` in the output directory.

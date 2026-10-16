@@ -1,5 +1,23 @@
 import * as account from "/account.js";
-import { chooseSessionKey, movedCopy, parseHash, showTeamForms, TABS } from "/rules.js";
+import {
+  afterHashChange,
+  afterSetSave,
+  allowRepIncrement,
+  allowSpeedStart,
+  chooseSessionKey,
+  freshTimer,
+  movedCopy,
+  nextClip,
+  parseCache,
+  recordsToStore,
+  scoreDecision,
+  scoreFieldAfterSave,
+  storageFailureMessage,
+  showTeamForms,
+  speedSaveEnabled,
+  TABS,
+  parseHash,
+} from "/rules.js";
 
 const app = document.getElementById("app");
 const STORAGE_KEY = "soccer-training-v1";
@@ -25,17 +43,9 @@ const state = {
     photoStatus: null,
     teamEditor: false,
     movedNotice: null,
+    scoreError: null,
   },
-  timer: {
-    intervalId: null,
-    startedAt: null,
-    elapsedMs: 0,
-    remainingSec: 0,
-    repIndex: 0,
-    count: 0,
-    running: false,
-    mode: null,
-  },
+  timer: freshTimer({ id: "", durationSec: 60, kind: "timer", video: "" }),
 };
 
 let ready = false;
@@ -53,10 +63,13 @@ function commitRoute() {
 
 window.addEventListener("hashchange", () => {
   stopTimer();
+  state.timer = afterHashChange(state.timer) || state.timer;
+  state.timer.running = state.timer.phase === "running";
   if (!commitRoute() || !ready) return;
   if (state.route.name !== "me") state.ui.movedNotice = null;
   state.ui.formError = null;
   state.ui.photoStatus = null;
+  state.ui.scoreError = null;
   render();
   loadRouteData();
 });
@@ -204,6 +217,8 @@ function restorePlayingVideo(kept) {
 }
 
 function render() {
+  const scoreInput = document.querySelector("[data-score-input]");
+  if (scoreInput) state.timer.draftScore = scoreInput.value;
   const scroll = readScroll();
   const fields = readFields();
   const sameScreen = routeKey() === state.ui.renderedRoute;
@@ -223,6 +238,7 @@ function render() {
   restorePlayingVideo(keptVideo);
   state.ui.renderedRoute = routeKey();
 
+  document.querySelectorAll(".pr-toast").forEach((node) => node.remove());
   if (state.toast) {
     const toast = document.createElement("div");
     toast.className = "pr-toast";
@@ -347,7 +363,9 @@ function renderDrill(drillId) {
   const entries = getEntries(drill.id);
   const last = entries[entries.length - 1];
   const summary = `Best ${best ? escapeHtml(best.valueLabel) : "not yet"} · Last saved ${last ? escapeHtml(formatShortDateTime(last.createdAt)) : "not yet"}`;
-  const variants = (drill.subNotes || []).filter((note) => note.label);
+  const labels = (drill.subNotes || []).filter((note) => note.label && !note.video);
+  const clips = (drill.subNotes || []).filter((note) => note.video);
+  const clipName = timerState.videoName || drill.video || "";
 
   app.innerHTML = `
     <main class="page drill-screen">
@@ -357,12 +375,12 @@ function renderDrill(drillId) {
           <div class="meta">${escapeHtml(DAY_META[drill.day].label)} · ${drillIndex + 1} of ${dayDrills.length}</div>
           <h1>${escapeHtml(drill.name)}</h1>
           <div class="meta">${summary}</div>
-          <div class="video-frame ${drill.hasVideo ? "" : "no-video"}">
-            ${drill.hasVideo ? `<video src="${drill.videoFile}" controls playsinline preload="metadata"></video>` : `<span class="soon">Video coming soon</span>`}
+          <div class="video-frame">
+            ${clipName ? `<video src="/videos/${clipName}.mp4" controls playsinline preload="metadata"></video>` : `<span class="soon">Video coming soon</span>`}
           </div>
           <div class="instr">
             <div class="instruction-list">${renderInstructionRows(drill)}</div>
-            ${variants.length ? `<div class="chips">${variants.map((note) => `<span class="chip">${escapeHtml(note.label)}</span>`).join("")}</div>` : ""}
+            ${labels.length || clips.length ? `<div class="chips">${labels.map((note) => `<span class="chip">${escapeHtml(note.label)}</span>`).join("")}${clips.length ? `<button type="button" class="chip${clipName === drill.video ? " is-on" : ""}" data-action="use-video" data-video="">Standard</button>` : ""}${clips.map((note) => `<button type="button" class="chip${clipName === note.video ? " is-on" : ""}" data-action="use-video" data-video="${escapeHtml(note.video)}">${escapeHtml(note.label)}</button>`).join("")}</div>` : ""}
           </div>
           <div class="pager">
             ${previous ? `<button class="ghost" data-nav="#/drill/${previous.id}">Previous</button>` : `<span></span>`}
@@ -707,8 +725,8 @@ function renderPanel(drill, timerState, best) {
         <div class="set-strip">${Array.from({ length: drill.reps || 5 }, (_, index) => `<div class="set-dot ${index < laps.length ? "on" : index === laps.length ? "now" : ""}"></div>`).join("")}</div>
       </div>
       <div class="action-dock">
-        <button class="btn-pop" data-action="speed-toggle">${timerState.running ? "STOP REP" : laps.length ? "START NEXT REP" : "START REP"}</button>
-        <button class="btn-pop" data-action="speed-save" ${laps.length ? "" : "disabled"} style="${laps.length ? "" : "opacity:.45"}">SAVE DRILL</button>
+        <button class="btn-pop" data-action="speed-toggle" ${timerState.phase === "running" || allowSpeedStart(timerState, drill.reps) ? "" : "disabled"}>${timerState.phase === "running" ? "STOP REP" : laps.length ? "START NEXT REP" : "START REP"}</button>
+        <button class="btn-pop" data-action="speed-save" ${speedSaveEnabled(timerState) ? "" : "disabled"}>SAVE DRILL</button>
       </div>
     `;
   }
@@ -723,9 +741,9 @@ function renderPanel(drill, timerState, best) {
         <div class="sub">${timerState.running ? "tap + every good rep" : "start the minute, then count reps"}</div>
       </div>
       <div class="action-dock">
-        <button class="btn-pop" data-action="reps-toggle">${timerState.running ? "PAUSE" : timerState.startedAt ? "RESUME" : "START"}</button>
-        <button class="btn-pop" data-action="reps-plus">ADD 1 GOOD REP</button>
-        <button class="btn-pop" data-action="reps-save" ${timerState.count ? "" : "disabled"} style="${timerState.count ? "" : "opacity:.45"}">SAVE SCORE</button>
+        <button class="btn-pop" data-action="reps-toggle">${timerState.phase === "running" ? "PAUSE" : timerState.phase === "paused" ? "RESUME" : "START"}</button>
+        <button class="btn-pop" data-action="reps-plus" ${allowRepIncrement(timerState) ? "" : "disabled"}>ADD 1 GOOD REP</button>
+        <button class="btn-pop" data-action="reps-save" ${timerState.count ? "" : "disabled"}>SAVE SCORE</button>
       </div>
     `;
   }
@@ -735,11 +753,11 @@ function renderPanel(drill, timerState, best) {
       <div class="rep">timer</div>
       <div class="pr">${best ? `best ${escapeHtml(best.valueLabel)}` : ""}</div>
       <div class="clock">${formatClock(timerState.remainingSec)}</div>
-      <div class="sub">Do the full warm-up, then enter the score</div>
+      <div class="sub ${state.ui.scoreError ? "is-alert" : ""}" ${state.ui.scoreError ? "role=\"alert\"" : ""}>${escapeHtml(state.ui.scoreError || "Do the full warm-up, then enter the score")}</div>
     </div>
     <div class="action-dock">
-      <button class="btn-pop" data-action="timer-toggle">${timerState.running ? "PAUSE TIMER" : "START TIMER"}</button>
-      <input class="count-input" data-score-input type="number" inputmode="numeric" min="0" placeholder="How many ${drill.trackLabel || "reps"}?">
+      <button class="btn-pop" data-action="timer-toggle">${timerState.phase === "running" ? "PAUSE TIMER" : "START TIMER"}</button>
+      <input class="count-input" data-score-input type="number" inputmode="numeric" min="0" placeholder="How many ${drill.trackLabel || "reps"}?" value="${escapeHtml(timerState.draftScore || "")}">
       <button class="btn-pop" data-action="timer-save">SAVE SCORE</button>
     </div>
   `;
@@ -755,34 +773,39 @@ function bindNav() {
 
 function bindDrillActions(drill) {
   document.querySelectorAll("[data-action]").forEach((node) => {
-    node.addEventListener("click", () => handleAction(drill, node.getAttribute("data-action")));
+    node.addEventListener("click", () => handleAction(drill, node.getAttribute("data-action"), node));
   });
 }
 
-function handleAction(drill, action) {
+function handleAction(drill, action, node) {
   const timer = ensureTimerState(drill);
 
+  if (action === "use-video") {
+    timer.videoName = nextClip(timer.videoName, drill.video, node?.getAttribute("data-video") || "");
+    render();
+    return;
+  }
+
   if (action === "speed-toggle") {
-    if (timer.running) {
+    if (timer.phase === "running") {
+      const elapsed = timer.startedAt ? Date.now() - timer.startedAt : timer.elapsedMs;
       pauseStopwatch();
-      timer.laps = timer.laps || [];
-      timer.laps.push(Number((timer.elapsedMs / 1000).toFixed(2)));
+      timer.laps = [...(timer.laps || []), Number((elapsed / 1000).toFixed(2))];
       timer.elapsedMs = 0;
       timer.startedAt = null;
-      if (timer.laps.length >= (drill.reps || 5)) {
-        timer.running = false;
-      }
+      timer.phase = "idle";
       render();
       return;
     }
+    if (!allowSpeedStart(timer, drill.reps)) return;
     startStopwatch();
     render();
     return;
   }
 
   if (action === "speed-save") {
+    if (!speedSaveEnabled(timer)) return;
     const laps = timer.laps || [];
-    if (!laps.length) return;
     const bestLap = Math.min(...laps);
     saveEntry(drill, {
       type: "speed",
@@ -796,8 +819,9 @@ function handleAction(drill, action) {
   }
 
   if (action === "reps-toggle") {
-    if (timer.running) {
+    if (timer.phase === "running") {
       stopTimer();
+      timer.phase = "paused";
       timer.running = false;
     } else {
       startCountdown(drill, "reps");
@@ -807,6 +831,7 @@ function handleAction(drill, action) {
   }
 
   if (action === "reps-plus") {
+    if (!allowRepIncrement(timer)) return;
     timer.count += 1;
     render();
     return;
@@ -820,14 +845,15 @@ function handleAction(drill, action) {
       valueLabel: `${timer.count} ${drill.trackLabel || "reps"}`,
       details: { seconds: drill.durationSec || 60 },
     });
-    resetTimerState(drill);
+    state.timer = afterSetSave(state.timer, drill.sets, stopTimer);
     render();
     return;
   }
 
   if (action === "timer-toggle") {
-    if (timer.running) {
+    if (timer.phase === "running") {
       stopTimer();
+      timer.phase = "paused";
       timer.running = false;
     } else {
       startCountdown(drill, "timer");
@@ -838,15 +864,29 @@ function handleAction(drill, action) {
 
   if (action === "timer-save") {
     const input = document.querySelector("[data-score-input]");
-    const value = Number(input?.value || 0);
-    if (!Number.isFinite(value) || value <= 0) return;
+    const decision = scoreDecision(input?.value);
+    timer.draftScore = input?.value || "";
+    if (decision.action === "message") {
+      state.ui.scoreError = decision.message;
+      render();
+      return;
+    }
+    if (decision.action === "ignore") {
+      state.ui.scoreError = null;
+      render();
+      return;
+    }
+    state.ui.scoreError = null;
     saveEntry(drill, {
       type: "count",
-      score: value,
-      valueLabel: `${value} ${drill.trackLabel || "reps"}`,
+      score: decision.score,
+      valueLabel: `${decision.score} ${drill.trackLabel || "reps"}`,
       details: { seconds: drill.durationSec || 0 },
     });
+    const cleared = scoreFieldAfterSave();
+    if (input) input.value = cleared.inputValue;
     resetTimerState(drill);
+    state.timer.draftScore = cleared.draftScore;
     render();
   }
 }
@@ -854,6 +894,7 @@ function handleAction(drill, action) {
 function startStopwatch() {
   stopTimer();
   const timer = state.timer;
+  timer.phase = "running";
   timer.running = true;
   timer.mode = "speed";
   timer.startedAt = Date.now();
@@ -865,12 +906,14 @@ function startStopwatch() {
 
 function pauseStopwatch() {
   stopTimer();
+  state.timer.phase = "idle";
   state.timer.running = false;
 }
 
 function startCountdown(drill, mode) {
   stopTimer();
   const timer = state.timer;
+  timer.phase = "running";
   timer.running = true;
   timer.mode = mode;
   if (!timer.remainingSec) {
@@ -884,7 +927,9 @@ function startCountdown(drill, mode) {
     updateClockOnly();
     if (!timer.remainingSec) {
       stopTimer();
+      timer.phase = "idle";
       timer.running = false;
+      timer.startedAt = null;
       render();
     }
   }, 250);
@@ -912,27 +957,15 @@ function updateClockOnly() {
 }
 
 function ensureTimerState(drill) {
-  const timer = state.timer;
-  if (timer.drillId !== drill.id) {
-    resetTimerState(drill);
-  }
+  if (state.timer.drillId !== drill.id) resetTimerState(drill, false);
   return state.timer;
 }
 
-function resetTimerState(drill) {
+function resetTimerState(drill, keepDraft = false) {
   stopTimer();
-  state.timer = {
-    drillId: drill.id,
-    intervalId: null,
-    startedAt: null,
-    elapsedMs: 0,
-    remainingSec: drill.durationSec || 60,
-    repIndex: 0,
-    count: 0,
-    running: false,
-    mode: drill.kind,
-    laps: [],
-  };
+  const draft = keepDraft ? state.timer.draftScore : "";
+  state.timer = freshTimer(drill);
+  state.timer.draftScore = draft || "";
 }
 
 function saveEntry(drill, entry) {
@@ -974,7 +1007,7 @@ function cacheKey() {
 
 function readCache() {
   try {
-    return JSON.parse(window.localStorage.getItem(cacheKey()) || "{}");
+    return parseCache(JSON.parse(window.localStorage.getItem(cacheKey()) || "{}"));
   } catch {
     return {};
   }
@@ -994,8 +1027,15 @@ async function loadRecords() {
 }
 
 function persistRecords() {
-  const capped = Object.fromEntries(Object.entries(state.records).map(([drillId, entries]) => [drillId, entries.slice(-CACHE_CAP)]));
-  window.localStorage.setItem(cacheKey(), JSON.stringify(capped));
+  const payload = recordsToStore(state.records, Boolean(state.player), CACHE_CAP, (drillId) => {
+    const drill = state.drills.find((item) => item.id === drillId);
+    return drill ? isLowerBetter(drill) : false;
+  });
+  try {
+    window.localStorage.setItem(cacheKey(), JSON.stringify(payload));
+  } catch {
+    state.toast = storageFailureMessage();
+  }
 }
 
 function getEntries(drillId) {

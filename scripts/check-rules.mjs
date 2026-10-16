@@ -1,5 +1,24 @@
 import assert from "node:assert/strict";
-import { chooseSessionKey, movedCopy, parseHash, showTeamForms, TABS } from "../public/rules.js";
+import {
+  afterHashChange,
+  afterSetSave,
+  allowRepIncrement,
+  allowSpeedStart,
+  cappedRecords,
+  capEntries,
+  recordsToStore,
+  scoreFieldAfterSave,
+  storageFailureMessage,
+  chooseSessionKey,
+  movedCopy,
+  nextClip,
+  parseCache,
+  scoreDecision,
+  showTeamForms,
+  speedSaveEnabled,
+  TABS,
+  parseHash,
+} from "../public/rules.js";
 
 assert.deepEqual(TABS.map((tab) => tab.id), ["train", "progress", "me"]);
 assert.ok(TABS.every((tab) => tab.label && tab.hash));
@@ -48,5 +67,85 @@ assert.equal(chooseSessionKey([
   { drillId: "a", day: "day1", createdAt: new Date(2026, 9, 15, 14, 0, 0).toISOString() },
 ], sessionDrills, afternoon), "day2");
 assert.equal(chooseSessionKey([], sessionDrills, afternoon), "day1");
+
+const running = { phase: "running", elapsedMs: 1200, laps: [], durationSec: 60, remainingSec: 40, startedAt: 1 };
+const left = afterHashChange(running);
+assert.equal(left.phase, "idle");
+assert.equal(left.elapsedMs, 0);
+assert.equal(left.remainingSec, 60);
+assert.deepEqual(left.laps, []);
+const paused = { phase: "paused", elapsedMs: 10, laps: [1.2], durationSec: 60 };
+assert.equal(afterHashChange(paused).phase, "paused");
+assert.deepEqual(afterHashChange(paused).laps, [1.2]);
+
+assert.equal(scoreDecision("").action, "message");
+assert.equal(scoreDecision("   ").message, "Enter a score to save.");
+assert.equal(scoreDecision("0").message, "Enter a score to save.");
+assert.equal(scoreDecision("-3").message, "Enter a score to save.");
+assert.equal(scoreDecision("12").score, 12);
+
+const advanced = afterSetSave({ repIndex: 0, count: 4, durationSec: 60, laps: [] }, 3);
+assert.equal(advanced.repIndex, 1);
+assert.equal(advanced.count, 0);
+assert.equal(afterSetSave({ repIndex: 2, count: 4, durationSec: 60 }, 3).repIndex, 2);
+let stopped = 0;
+const cleared = afterSetSave({ phase: "running", intervalId: 9, repIndex: 0, count: 2, durationSec: 60 }, 3, () => { stopped += 1; });
+assert.equal(stopped, 1);
+assert.equal(cleared.intervalId, null);
+assert.equal(cleared.phase, "idle");
+
+assert.equal(allowRepIncrement({ phase: "idle", mode: "reps", remainingSec: 60 }), false);
+assert.equal(allowRepIncrement({ phase: "running", mode: "reps", remainingSec: 0 }), false);
+assert.equal(allowRepIncrement({ phase: "running", mode: "reps", remainingSec: 10 }), true);
+assert.equal(allowSpeedStart({ phase: "idle", laps: [1, 2, 3, 4, 5] }, 5), false);
+assert.equal(allowSpeedStart({ phase: "running", laps: [] }, 5), false);
+assert.equal(speedSaveEnabled({ phase: "running", laps: [1] }), false);
+assert.equal(speedSaveEnabled({ phase: "idle", laps: [1] }), true);
+
+assert.deepEqual(parseCache(null), {});
+assert.deepEqual(parseCache({ drill: { score: 1 } }), {});
+const kept = parseCache({
+  drill: [
+    { score: 0, clientId: "a", createdAt: "2026-10-16T00:00:00.000Z" },
+    { score: 4, clientId: "b", createdAt: "2026-10-16T00:00:00.000Z" },
+    { score: 4, createdAt: "2026-10-15T00:00:00.000Z" },
+    { score: 5, clientId: "", createdAt: "2026-10-14T00:00:00.000Z" },
+  ],
+});
+assert.deepEqual(kept.drill.map((entry) => entry.clientId), [
+  "b",
+  "drill|2026-10-15T00:00:00.000Z|4",
+  "drill|2026-10-14T00:00:00.000Z|5",
+]);
+const history = Array.from({ length: 25 }, (_, index) => ({
+  clientId: `c${index}`,
+  score: index === 0 ? 100 : index,
+  createdAt: `2026-10-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
+}));
+const memory = { drill: history };
+const stored = cappedRecords(memory, 20, () => false);
+assert.equal(memory.drill.length, 25);
+assert.equal(stored.drill.length, 20);
+assert.equal(stored.drill[0].clientId, "c0");
+const guestCopy = recordsToStore(memory, false, 20, () => false);
+assert.equal(guestCopy.drill.length, 25);
+assert.equal(guestCopy.drill[0].clientId, "c0");
+assert.equal(guestCopy.drill[24].clientId, "c24");
+assert.equal(recordsToStore(memory, true, 20, () => false).drill.length, 20);
+assert.equal(memory.drill.length, 25);
+assert.deepEqual(scoreFieldAfterSave(), { draftScore: "", inputValue: "" });
+assert.equal(storageFailureMessage(), "Could not store every save on this device.");
+
+const rows = [
+  { clientId: "best", score: 9, createdAt: "2026-10-01T00:00:00.000Z" },
+  { clientId: "n1", score: 1, createdAt: "2026-10-02T00:00:00.000Z" },
+  { clientId: "n2", score: 2, createdAt: "2026-10-03T00:00:00.000Z" },
+  { clientId: "n3", score: 3, createdAt: "2026-10-04T00:00:00.000Z" },
+];
+assert.deepEqual(capEntries(rows, 3, false).map((entry) => entry.clientId), ["best", "n2", "n3"]);
+
+assert.equal(nextClip("FreestyleBox", "FreestyleBox", "FreestyleBoxBeginner"), "FreestyleBoxBeginner");
+assert.equal(nextClip("FreestyleBoxBeginner", "FreestyleBox", "FreestyleBoxBeginner"), "FreestyleBox");
+assert.equal(nextClip("FreestyleBoxBeginner", "FreestyleBox", ""), "FreestyleBox");
 
 console.log("ok");
