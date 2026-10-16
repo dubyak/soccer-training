@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.118.0";
+import { createClient } from "/vendor/supabase.js";
 import { supabasePublic } from "/config.js";
 import {
   finishPendingRetry,

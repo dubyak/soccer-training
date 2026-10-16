@@ -65,7 +65,8 @@ h1 { font-size: 28px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1
 .btn-pop[disabled], .ghost[disabled] { opacity: .45; cursor: not-allowed; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
 
-.home, .me-view { overflow: auto; }
+.home { overflow: auto; }
+.me-view { overflow-x: hidden; overflow-y: auto; }
 .hero, .session {
   width: 100%;
   display: flex;
@@ -267,10 +268,11 @@ button.chip { min-height: 44px; }
 .file-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .team-name { font-size: 24px; font-weight: 800; }
 .join-code { font-size: 32px; font-weight: 800; letter-spacing: .12em; }
-.board-scroll { overflow-x: auto; }
+.board-scroll { overflow-x: auto; max-width: 100%; }
 .leaderboard { width: 100%; border-collapse: collapse; font-size: 15px; }
-.leaderboard th { text-align: left; font-size: 12px; color: var(--muted); padding: 6px; }
-.leaderboard td { padding: 10px 6px; border-top: 1px solid var(--line); font-weight: 800; }
+.leaderboard th { text-align: left; font-size: 12px; color: var(--muted); padding: 6px; white-space: normal; }
+.leaderboard td { padding: 10px 6px; border-top: 1px solid var(--line); font-weight: 800; white-space: normal; overflow-wrap: anywhere; }
+.leaderboard td:nth-child(2) { max-width: 9rem; }
 .leaderboard tr.is-me td { background: var(--sun); }
 
 .pr-toast {

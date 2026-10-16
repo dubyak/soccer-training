@@ -18,6 +18,7 @@ import {
   speedSaveEnabled,
   TABS,
   parseHash,
+  progressTitle,
 } from "/rules.js";
 
 const app = document.getElementById("app");
@@ -430,8 +431,8 @@ function renderProgress(drillId) {
     <main class="page progress-view">
       ${renderAppBar("progress")}
       <div class="title-row">
-        <h1>${focus ? escapeHtml(focus.name) : "Progress"}</h1>
-        <div class="meta">${entries.length} saves</div>
+        <h1>${progressTitle()}</h1>
+        <div class="meta">${focus ? `${escapeHtml(focus.name)} · ` : ""}${entries.length} saves</div>
       </div>
       <div class="stats progress-stats">
         <div class="stat shell-card">
@@ -441,7 +442,7 @@ function renderProgress(drillId) {
         <div class="stat shell-card">
           <div class="stat-k">This week</div>
           <div class="stat-v">${entriesThisWeek()}</div>
-          <div class="stat-b">saves in the last 7 days</div>
+          <div class="stat-b">saves this week</div>
         </div>
         ${latest ? `<button class="stat shell-card stat-link" data-nav="#/drill/${latest.drillId}">
           <div class="stat-k">Latest practice</div>
@@ -450,7 +451,6 @@ function renderProgress(drillId) {
         </button>` : `<div class="stat shell-card"><div class="stat-k">Latest practice</div><div class="stat-v">None yet</div></div>`}
       </div>
       <section class="shell-card progress-card">
-        <div class="section-title">Practice log</div>
         <div class="recent-list full">
           ${entries.length ? entries.map(renderRecentEntry).join("") : `<div class="empty-state">No practice saved yet</div>`}
         </div>

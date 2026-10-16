@@ -322,15 +322,21 @@ try {
     file: await shot(send, path.join(outDir, "reject-score.png")),
   });
 
+  await send("Page.reload", { ignoreCache: true });
+  await waitFor(send, `document.querySelector("[data-score-input]")`);
+  await evaluate(send, `localStorage.clear()`);
+  await send("Page.reload", { ignoreCache: true });
+  await waitFor(send, `document.querySelector("[data-score-input]")`);
   const beforeDuplicate = await countEntries();
   await evaluate(send, `document.querySelector("[data-score-input]").value = "9"`);
   await clickText("SAVE SCORE");
   const clearedScore = await evaluate(send, `document.querySelector("[data-score-input]").value`);
+  const afterFirst = await countEntries();
   await clickText("SAVE SCORE");
   view = await evaluate(send, measureExpression);
   note({
     name: "score-cleared",
-    pass: clearedScore === "" && await countEntries() === beforeDuplicate + 1 && view.text.includes("Enter a score to save.") && view.text.includes("9 juggles"),
+    pass: clearedScore === "" && afterFirst === beforeDuplicate + 1 && await countEntries() === afterFirst && view.text.includes("Enter a score to save.") && view.text.includes("9 juggles"),
     file: await shot(send, path.join(outDir, "score-cleared.png")),
   });
 
@@ -406,6 +412,44 @@ try {
     name: "bad-cache",
     pass: !bad.includes("Could not load drills."),
     file: await shot(send, path.join(outDir, "bad-cache.png")),
+  });
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await clearBoard(send);
+  await openHash(send, warmup);
+  await evaluate(send, `document.querySelector("[data-score-input]").value = "17"`);
+  await clickText("SAVE SCORE");
+  await evaluate(send, `location.hash = "#/progress"`);
+  await waitFor(send, `document.querySelector(".progress-view")`);
+  view = await evaluate(send, measureExpression);
+  const stacked = await evaluate(send, `(() => {
+    const stats = [...document.querySelectorAll(".progress-stats .stat")].map((node) => node.getBoundingClientRect().top);
+    return stats.length >= 2 && stats[1] > stats[0] + 8;
+  })()`);
+  const heading = await evaluate(send, `document.querySelector("h1")?.textContent || ""`);
+  const esm = await evaluate(send, `performance.getEntriesByType("resource").some((entry) => entry.name.includes("esm.sh"))`);
+  note({
+    name: "progress-copy",
+    pass: heading === "Progress" && !view.text.includes("Your saves") && !view.text.includes("Practice log") && view.text.includes("saves this week") && view.text.includes("17 juggles") && stacked && !esm && view.tabs.some((tab) => tab.text === "Progress"),
+    file: await shot(send, path.join(outDir, "progress-phone.png")),
+  });
+
+  await evaluate(send, `location.hash = "#/nope"`);
+  await waitFor(send, `location.hash === "#/"`);
+  view = await evaluate(send, measureExpression);
+  note({
+    name: "odd-hash",
+    pass: view.hash === "#/" && /next up/i.test(view.text),
+    file: await shot(send, path.join(outDir, "odd-hash.png")),
+  });
+
+  await evaluate(send, `location.hash = "#/day/not-a-day"`);
+  await waitFor(send, `location.hash === "#/"`);
+  const dayTitle = await evaluate(send, `document.querySelector(".day-view h1")?.textContent || ""`);
+  note({
+    name: "bad-day",
+    pass: dayTitle === "",
+    file: await shot(send, path.join(outDir, "bad-day.png")),
   });
 
   await openHash(send, warmup);
