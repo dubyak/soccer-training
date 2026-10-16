@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   afterHashChange,
   afterSetSave,
@@ -12,8 +13,11 @@ import {
   chooseSessionKey,
   movedCopy,
   nextClip,
+  mergeByClientId,
+  missingClientIds,
   parseCache,
   scoreDecision,
+  shouldClearGuest,
   showTeamForms,
   speedSaveEnabled,
   TABS,
@@ -147,5 +151,24 @@ assert.deepEqual(capEntries(rows, 3, false).map((entry) => entry.clientId), ["be
 assert.equal(nextClip("FreestyleBox", "FreestyleBox", "FreestyleBoxBeginner"), "FreestyleBoxBeginner");
 assert.equal(nextClip("FreestyleBoxBeginner", "FreestyleBox", "FreestyleBoxBeginner"), "FreestyleBox");
 assert.equal(nextClip("FreestyleBoxBeginner", "FreestyleBox", ""), "FreestyleBox");
+
+const server = { drill: [{ clientId: "server", score: 1, createdAt: "2026-10-16T00:00:00.000Z" }] };
+const local = { drill: [{ clientId: "pending", score: 2, createdAt: "2026-10-16T00:01:00.000Z" }] };
+const merged = mergeByClientId(server, local);
+assert.deepEqual(merged.drill.map((entry) => entry.clientId), ["server", "pending"]);
+assert.equal(mergeByClientId(merged, local).drill.length, 2);
+assert.deepEqual(missingClientIds([{ clientId: "server" }], [{ clientId: "server" }, { clientId: "guest" }]).map((entry) => entry.clientId), ["guest"]);
+assert.equal(shouldClearGuest(false), false);
+assert.equal(shouldClearGuest(true), true);
+
+const sql = readFileSync(new URL("../supabase/migrations/20261016140000_entry_guards.sql", import.meta.url), "utf8");
+assert.match(sql, /score > 0/);
+assert.match(sql, /received_at timestamptz not null default now\(\)/);
+assert.match(sql, /revoke update \(username\) on public\.profiles from authenticated, anon/i);
+assert.match(sql, /alter table storage\.objects enable row level security/i);
+assert.match(sql, /received_at >= now\(\) - interval '7 days'/);
+assert.match(sql, /received_at <= now\(\)/);
+assert.match(sql, /warmup-juggling/);
+assert.doesNotMatch(sql, /created_at\s*[<>]=?\s*now\(\)/i);
 
 console.log("ok");

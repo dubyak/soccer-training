@@ -222,3 +222,26 @@ export function nextClip(current, drillVideo, chosen) {
   if (!chosen || current === chosen) return drillVideo || "";
   return chosen;
 }
+
+export function missingClientIds(serverEntries, localEntries) {
+  const seen = new Set((serverEntries || []).map((entry) => entry && entry.clientId));
+  return (localEntries || []).filter((entry) => entry?.clientId && !seen.has(entry.clientId));
+}
+
+export function mergeByClientId(serverRecords, localRecords) {
+  const records = {};
+  const ids = new Set([...Object.keys(serverRecords || {}), ...Object.keys(localRecords || {})]);
+  for (const drillId of ids) {
+    const byId = new Map();
+    for (const entry of [...(serverRecords?.[drillId] || []), ...(localRecords?.[drillId] || [])]) {
+      if (entry?.clientId) byId.set(entry.clientId, entry);
+    }
+    const list = [...byId.values()].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    if (list.length) records[drillId] = list;
+  }
+  return records;
+}
+
+export function shouldClearGuest(uploadSucceeded) {
+  return uploadSucceeded === true;
+}
