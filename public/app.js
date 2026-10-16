@@ -430,7 +430,7 @@ function renderProgress(drillId) {
     <main class="page progress-view">
       ${renderAppBar("progress")}
       <div class="title-row">
-        <h1>${focus ? escapeHtml(focus.name) : "Progress"}</h1>
+        <h1>${focus ? escapeHtml(focus.name) : "Your saves"}</h1>
         <div class="meta">${entries.length} saves</div>
       </div>
       <div class="stats progress-stats">
@@ -441,7 +441,7 @@ function renderProgress(drillId) {
         <div class="stat shell-card">
           <div class="stat-k">This week</div>
           <div class="stat-v">${entriesThisWeek()}</div>
-          <div class="stat-b">saves in the last 7 days</div>
+          <div class="stat-b">saves this week</div>
         </div>
         ${latest ? `<button class="stat shell-card stat-link" data-nav="#/drill/${latest.drillId}">
           <div class="stat-k">Latest practice</div>

@@ -229,4 +229,11 @@ assert.doesNotMatch(sql, /where e\.received_at >= now\(\) - interval '7 days'/);
 assert.match(sql, /warmup-juggling/);
 assert.doesNotMatch(sql, /created_at\s*[<>]=?\s*now\(\)/i);
 
+const accountSource = readFileSync(new URL("../public/account.js", import.meta.url), "utf8");
+const vendorSource = readFileSync(new URL("../public/vendor/supabase.js", import.meta.url), "utf8");
+assert.match(accountSource, /from "\/vendor\/supabase\.js"/);
+assert.doesNotMatch(accountSource, /esm\.sh/);
+assert.match(vendorSource, /2\.118\.0/);
+assert.match(vendorSource, /export const createClient/);
+
 console.log("ok");

@@ -19,7 +19,8 @@ Preconditions:
 - A warm-up score of 17 is already stored in this browser profile.
 
 - **Open the drill log.** Choose `See all scores` on the warm-up. The hash becomes `#/progress/warmup-juggling` and the page includes `17 juggles`.
-- **Proof.** `drill-progress.png` and the `see-all-scores` row.
+- **Read the board.** On `#/progress` the heading is `Your saves`. The week line reads `saves this week`. At 390px the stat cards stack. The word Progress is the tab, not the heading.
+- **Proof.** `drill-progress.png`, `progress-phone.png`, and the `see-all-scores` row.
 
 ## Gotchas
 
