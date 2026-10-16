@@ -46,6 +46,7 @@ const state = {
     teamEditor: false,
     movedNotice: null,
     scoreError: null,
+    storageError: null,
   },
   timer: freshTimer({ id: "", durationSec: 60, kind: "timer", video: "" }),
 };
@@ -251,6 +252,14 @@ function render() {
   state.ui.renderedRoute = routeKey();
 
   document.querySelectorAll(".pr-toast").forEach((node) => node.remove());
+  document.querySelectorAll(".storage-error").forEach((node) => node.remove());
+  if (state.ui.storageError) {
+    const note = document.createElement("div");
+    note.className = "storage-error";
+    note.setAttribute("role", "alert");
+    note.textContent = state.ui.storageError;
+    document.body.appendChild(note);
+  }
   if (state.toast) {
     const toast = document.createElement("div");
     toast.className = "pr-toast";
@@ -1016,7 +1025,10 @@ function cacheKey() {
   return state.player ? `${STORAGE_KEY}:${state.player.id}` : STORAGE_KEY;
 }
 
+let heldRecords = null;
+
 function readCache() {
+  if (heldRecords) return heldRecords;
   try {
     return parseCache(JSON.parse(window.localStorage.getItem(cacheKey()) || "{}"));
   } catch {
@@ -1044,15 +1056,25 @@ async function loadRecords() {
 }
 
 function persistRecords() {
-  const payload = recordsToStore(state.records, Boolean(state.player), CACHE_CAP, (drillId) => {
+  const lowerBetterFor = (drillId) => {
     const drill = state.drills.find((item) => item.id === drillId);
     return drill ? isLowerBetter(drill) : false;
-  });
-  try {
-    window.localStorage.setItem(cacheKey(), JSON.stringify(payload));
-  } catch {
-    state.toast = storageFailureMessage();
+  };
+  const full = recordsToStore(state.records, Boolean(state.player), CACHE_CAP, lowerBetterFor);
+  const capped = recordsToStore(state.records, true, CACHE_CAP, lowerBetterFor);
+  const attempts = [full];
+  if (JSON.stringify(capped) !== JSON.stringify(full)) attempts.push(capped);
+  for (const payload of attempts) {
+    try {
+      window.localStorage.setItem(cacheKey(), JSON.stringify(payload));
+      heldRecords = null;
+      state.ui.storageError = payload === full ? null : storageFailureMessage();
+      return;
+    } catch {
+    }
   }
+  heldRecords = full;
+  state.ui.storageError = storageFailureMessage();
 }
 
 function getEntries(drillId) {

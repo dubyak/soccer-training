@@ -275,6 +275,19 @@ button.chip { min-height: 44px; }
 .leaderboard td:nth-child(2) { max-width: 9rem; }
 .leaderboard tr.is-me td { background: var(--sun); }
 
+.storage-error {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 21;
+  background: #ffe1dc;
+  color: #8a2a1c;
+  border-radius: 16px;
+  padding: 12px 14px;
+  font-weight: 800;
+}
+
 .pr-toast {
   position: fixed;
   top: 16px;

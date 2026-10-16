@@ -9,6 +9,7 @@ import {
   queuePending,
   readPendingQueue,
   shouldClearGuest,
+  storageFailureMessage,
   uploadUserId,
 } from "/rules.js";
 
@@ -207,7 +208,10 @@ function toEntry(row) {
 
 const PAGE_SIZE = 1000;
 
+let heldQueue = null;
+
 function readQueue() {
+  if (heldQueue) return heldQueue;
   try {
     return readPendingQueue(window.localStorage.getItem(PENDING_KEY));
   } catch {
@@ -215,12 +219,28 @@ function readQueue() {
   }
 }
 
-function writeQueue(queue) {
-  try {
-    window.localStorage.setItem(PENDING_KEY, JSON.stringify(queue));
-  } catch {
-    // A full disk must not hide the save error or fail the load.
+function newestOnly(queue) {
+  const next = {};
+  for (const [userId, entries] of Object.entries(queue || {})) {
+    if (Array.isArray(entries) && entries.length) next[userId] = entries.slice(-1);
   }
+  return next;
+}
+
+function writeQueue(queue) {
+  const trimmed = newestOnly(queue);
+  const attempts = [queue];
+  if (JSON.stringify(trimmed) !== JSON.stringify(queue)) attempts.push(trimmed);
+  for (const payload of attempts) {
+    try {
+      window.localStorage.setItem(PENDING_KEY, JSON.stringify(payload));
+      heldQueue = null;
+      return payload === queue ? "stored" : "trimmed";
+    } catch {
+    }
+  }
+  heldQueue = queue;
+  return "held";
 }
 
 async function upsertEntries(entries, userId) {
@@ -308,8 +328,13 @@ export async function saveEntry(entry, userId) {
   const playerId = userId || (await currentPlayer())?.id;
   if (!playerId) throw new Error("Sign in first.");
   const owned = { ...entry, ownerId: playerId };
-  writeQueue(queuePending(readQueue(), owned));
-  await upsertEntries([owned], playerId);
+  const queued = writeQueue(queuePending(readQueue(), owned));
+  try {
+    await upsertEntries([owned], playerId);
+  } catch (error) {
+    if (queued === "held" && !error.permanent) throw new Error(storageFailureMessage());
+    throw error;
+  }
   writeQueue(finishPendingRetry(readQueue(), playerId, owned.clientId, true));
 }
 
