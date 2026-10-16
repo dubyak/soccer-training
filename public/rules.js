@@ -82,3 +82,108 @@ export function chooseSessionKey(entries, drills, now = new Date()) {
   if (!latest) return SESSION_KEYS[0];
   return SESSION_KEYS[(SESSION_KEYS.indexOf(latest.day) + 1) % SESSION_KEYS.length];
 }
+
+export function freshTimer(drill) {
+  return {
+    drillId: drill.id,
+    phase: "idle",
+    running: false,
+    startedAt: null,
+    elapsedMs: 0,
+    remainingSec: drill.durationSec || 60,
+    durationSec: drill.durationSec || 60,
+    repIndex: 0,
+    count: 0,
+    mode: drill.kind,
+    laps: [],
+    draftScore: "",
+    videoName: drill.video || "",
+    intervalId: null,
+  };
+}
+
+export function afterHashChange(timer) {
+  if (!timer || timer.phase !== "running") return timer;
+  return {
+    ...timer,
+    phase: "idle",
+    running: false,
+    startedAt: null,
+    elapsedMs: 0,
+    remainingSec: timer.durationSec || 0,
+    intervalId: null,
+  };
+}
+
+export function scoreDecision(raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) return { action: "message", message: "Enter a score to save." };
+  const value = Number(text);
+  if (!Number.isFinite(value) || value <= 0) return { action: "ignore" };
+  return { action: "save", score: value };
+}
+
+export function afterSetSave(timer, sets) {
+  const total = Math.max(Number(sets) || 1, 1);
+  return {
+    ...timer,
+    phase: "idle",
+    running: false,
+    startedAt: null,
+    elapsedMs: 0,
+    remainingSec: timer.durationSec || 60,
+    repIndex: Math.min((timer.repIndex || 0) + 1, total - 1),
+    count: 0,
+    intervalId: null,
+  };
+}
+
+export function allowRepIncrement(timer) {
+  return Boolean(timer && timer.phase === "running" && timer.mode === "reps" && timer.remainingSec > 0);
+}
+
+export function allowSpeedStart(timer, reps) {
+  const limit = reps || 5;
+  return Boolean(timer && timer.phase !== "running" && (timer.laps || []).length < limit);
+}
+
+export function speedSaveEnabled(timer) {
+  return Boolean(timer && timer.phase !== "running" && (timer.laps || []).length);
+}
+
+function storedEntry(entry) {
+  return Boolean(entry)
+    && typeof entry === "object"
+    && Number.isFinite(entry.score)
+    && entry.score > 0
+    && typeof entry.clientId === "string"
+    && entry.clientId.length > 0
+    && !Number.isNaN(Date.parse(entry.createdAt));
+}
+
+export function parseCache(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const records = {};
+  for (const [drillId, entries] of Object.entries(value)) {
+    if (!Array.isArray(entries)) continue;
+    const clean = entries.filter(storedEntry);
+    if (clean.length) records[drillId] = clean;
+  }
+  return records;
+}
+
+export function capEntries(entries, cap, lowerBetter) {
+  const list = Array.isArray(entries) ? entries : [];
+  if (list.length <= cap) return list.slice();
+  const best = [...list].sort((a, b) => (lowerBetter ? a.score - b.score : b.score - a.score))[0];
+  const newest = list.slice(-(cap - 1));
+  if (newest.some((entry) => entry.clientId === best.clientId)) return list.slice(-cap);
+  const kept = new Set(newest.map((entry) => entry.clientId));
+  kept.add(best.clientId);
+  return list.filter((entry) => kept.has(entry.clientId));
+}
+
+export function nextClip(current, drillVideo, chosen) {
+  if (!chosen || current === chosen) return drillVideo || "";
+  return chosen;
+}

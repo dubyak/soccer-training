@@ -308,7 +308,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
   .video-frame { min-height: 0; }
   .timer-panel { padding: 8px 10px; }
   .timer-panel .clock, .timer-panel .big-count { font-size: 22px; }
-  .timer-panel .sub { display: none; }
+  .timer-panel .sub:not(.is-alert) { display: none; }
   .timer-panel .rep, .timer-panel .pr { position: static; display: inline; margin-right: 8px; }
   .action-dock { flex-direction: row; flex-wrap: nowrap; }
   .action-dock > * { flex: 1 1 0; min-width: 0; font-size: 14px; white-space: normal; line-height: 1.1; }

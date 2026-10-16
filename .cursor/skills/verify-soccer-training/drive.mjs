@@ -264,6 +264,146 @@ try {
     pass: !view.text.includes("DEMO Video") && !view.text.includes("Beginner Video"),
   });
 
+  const countEntries = async () => evaluate(send, `(() => {
+    const raw = JSON.parse(localStorage.getItem("soccer-training-v1") || "{}");
+    return Object.values(raw).reduce((sum, entries) => sum + (Array.isArray(entries) ? entries.length : 0), 0);
+  })()`);
+  const clickText = async (label) => evaluate(send, `(() => {
+    const button = [...document.querySelectorAll("button")].find((node) => node.textContent.trim() === ${JSON.stringify(label)});
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+
+  await clearBoard(send);
+  await openHash(send, warmup);
+  await waitFor(send, `document.querySelector("[data-score-input]")`);
+  const beforeLeave = await countEntries();
+  await clickText("START TIMER");
+  await clickText("Train");
+  await waitFor(send, `document.querySelector(".hero")`);
+  await evaluate(send, `location.hash = "#/drill/warmup-juggling"`);
+  await waitFor(send, `document.querySelector("[data-score-input]")`);
+  view = await evaluate(send, measureExpression);
+  const startLabel = await evaluate(send, `[...document.querySelectorAll("button")].some((node) => node.textContent.trim() === "START TIMER") && ![...document.querySelectorAll("button")].some((node) => node.textContent.trim() === "PAUSE TIMER")`);
+  note({
+    name: "timer-leave",
+    pass: startLabel && await countEntries() === beforeLeave,
+    file: await shot(send, path.join(outDir, "timer-leave.png")),
+  });
+
+  await evaluate(send, `document.querySelector("[data-score-input]").value = "12"`);
+  await clickText("START TIMER");
+  const draft = await evaluate(send, `document.querySelector("[data-score-input]").value`);
+  note({
+    name: "draft-score",
+    pass: draft === "12",
+    file: await shot(send, path.join(outDir, "draft-score.png")),
+  });
+
+  await evaluate(send, `document.querySelector("[data-score-input]").value = ""`);
+  const beforeEmpty = await countEntries();
+  await clickText("SAVE SCORE");
+  view = await evaluate(send, measureExpression);
+  note({
+    name: "empty-save",
+    pass: view.text.includes("Enter a score to save.") && await countEntries() === beforeEmpty,
+    file: await shot(send, path.join(outDir, "empty-save.png")),
+  });
+
+  await evaluate(send, `document.querySelector("[data-score-input]").value = "0"`);
+  await clickText("SAVE SCORE");
+  await evaluate(send, `document.querySelector("[data-score-input]").value = "-3"`);
+  await clickText("SAVE SCORE");
+  view = await evaluate(send, measureExpression);
+  note({
+    name: "reject-score",
+    pass: !view.text.includes("Enter a score to save.") && await countEntries() === beforeEmpty && !view.text.includes("0 juggles"),
+    file: await shot(send, path.join(outDir, "reject-score.png")),
+  });
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await openHash(send, "/#/drill/day2-sole-touch-box-one-foot");
+  await waitFor(send, `document.body.innerText.includes("Set 1 of 3")`);
+  await clickText("ADD 1 GOOD REP");
+  let count = await evaluate(send, `document.querySelector(".big-count").textContent`);
+  note({
+    name: "rep-before-start",
+    pass: count === "0",
+    file: await shot(send, path.join(outDir, "rep-before-start.png")),
+  });
+  await clickText("START");
+  await clickText("ADD 1 GOOD REP");
+  await clickText("SAVE SCORE");
+  view = await evaluate(send, measureExpression);
+  count = await evaluate(send, `document.querySelector(".big-count").textContent`);
+  note({
+    name: "set-advance",
+    pass: view.text.includes("Set 2 of 3") && count === "0",
+    file: await shot(send, path.join(outDir, "set-advance.png")),
+  });
+
+  await openHash(send, "/#/drill/day1-inside-outside-one-foot-dribbling");
+  await waitFor(send, `document.body.innerText.includes("START REP")`);
+  await clickText("START REP");
+  const saveWhileRunning = await evaluate(send, `(() => {
+    const save = [...document.querySelectorAll("button")].find((node) => node.textContent.trim() === "SAVE DRILL");
+    return Boolean(save && save.disabled);
+  })()`);
+  await clickText("STOP REP");
+  for (let rep = 1; rep < 5; rep += 1) {
+    await clickText("START NEXT REP");
+    await clickText("STOP REP");
+  }
+  const laps = await evaluate(send, `document.querySelectorAll(".set-dot.on").length`);
+  const sixthDisabled = await evaluate(send, `(() => {
+    const button = [...document.querySelectorAll("button")].find((node) => node.textContent.trim() === "START NEXT REP");
+    return Boolean(button && button.disabled);
+  })()`);
+  note({
+    name: "speed-limit",
+    pass: laps === 5 && sixthDisabled && saveWhileRunning,
+    file: await shot(send, path.join(outDir, "speed-limit.png")),
+  });
+
+  await clearBoard(send);
+  await openHash(send, warmup);
+  await evaluate(send, `document.querySelector("[data-score-input]").value = "21"`);
+  await clickText("SAVE SCORE");
+  await clickText("START TIMER");
+  const toasts = await evaluate(send, `document.querySelectorAll(".pr-toast").length`);
+  note({
+    name: "one-toast",
+    pass: toasts === 1,
+    file: await shot(send, path.join(outDir, "one-toast.png")),
+  });
+
+  await evaluate(send, `localStorage.setItem("soccer-training-v1", "null")`);
+  await send("Page.reload", { ignoreCache: true });
+  await waitFor(send, `document.querySelector(".drill-screen, .hero")`, 30000);
+  let bad = await evaluate(send, `document.body.innerText`);
+  await evaluate(send, `localStorage.setItem("soccer-training-v1", JSON.stringify({ "warmup-juggling": { score: 1 } }))`);
+  await send("Page.reload", { ignoreCache: true });
+  await waitFor(send, `document.querySelector(".drill-screen, .hero")`, 30000);
+  bad += await evaluate(send, `document.body.innerText`);
+  note({
+    name: "bad-cache",
+    pass: !bad.includes("Could not load drills."),
+    file: await shot(send, path.join(outDir, "bad-cache.png")),
+  });
+
+  await openHash(send, warmup);
+  await clickText("Beginner");
+  let src = await evaluate(send, `document.querySelector(".video-frame video")?.getAttribute("src") || ""`);
+  const beginner = src.includes("FreestyleBoxBeginner");
+  await clickText("Beginner");
+  src = await evaluate(send, `document.querySelector(".video-frame video")?.getAttribute("src") || ""`);
+  note({
+    name: "beginner-video",
+    pass: beginner && src.includes("FreestyleBox.mp4") && !src.includes("Beginner"),
+    file: await shot(send, path.join(outDir, "beginner-video.png")),
+  });
+
   client.ws.close();
 } catch (error) {
   failed = true;
