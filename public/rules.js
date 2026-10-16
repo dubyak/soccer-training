@@ -189,6 +189,24 @@ export function cappedRecords(records, cap, lowerBetterFor) {
   ]));
 }
 
+export function recordsToStore(records, signedIn, cap, lowerBetterFor) {
+  if (!signedIn) {
+    return Object.fromEntries(Object.entries(records || {}).map(([drillId, entries]) => [
+      drillId,
+      Array.isArray(entries) ? entries.slice() : [],
+    ]));
+  }
+  return cappedRecords(records, cap, lowerBetterFor);
+}
+
+export function scoreFieldAfterSave() {
+  return { draftScore: "", inputValue: "" };
+}
+
+export function storageFailureMessage() {
+  return "Could not store every save on this device.";
+}
+
 export function capEntries(entries, cap, lowerBetter) {
   const list = Array.isArray(entries) ? entries : [];
   if (list.length <= cap) return list.slice();

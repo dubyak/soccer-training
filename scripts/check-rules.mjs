@@ -6,6 +6,9 @@ import {
   allowSpeedStart,
   cappedRecords,
   capEntries,
+  recordsToStore,
+  scoreFieldAfterSave,
+  storageFailureMessage,
   chooseSessionKey,
   movedCopy,
   nextClip,
@@ -124,6 +127,14 @@ const stored = cappedRecords(memory, 20, () => false);
 assert.equal(memory.drill.length, 25);
 assert.equal(stored.drill.length, 20);
 assert.equal(stored.drill[0].clientId, "c0");
+const guestCopy = recordsToStore(memory, false, 20, () => false);
+assert.equal(guestCopy.drill.length, 25);
+assert.equal(guestCopy.drill[0].clientId, "c0");
+assert.equal(guestCopy.drill[24].clientId, "c24");
+assert.equal(recordsToStore(memory, true, 20, () => false).drill.length, 20);
+assert.equal(memory.drill.length, 25);
+assert.deepEqual(scoreFieldAfterSave(), { draftScore: "", inputValue: "" });
+assert.equal(storageFailureMessage(), "Could not store every save on this device.");
 
 const rows = [
   { clientId: "best", score: 9, createdAt: "2026-10-01T00:00:00.000Z" },

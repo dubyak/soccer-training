@@ -4,13 +4,15 @@ import {
   afterSetSave,
   allowRepIncrement,
   allowSpeedStart,
-  cappedRecords,
   chooseSessionKey,
   freshTimer,
   movedCopy,
   nextClip,
   parseCache,
+  recordsToStore,
   scoreDecision,
+  scoreFieldAfterSave,
+  storageFailureMessage,
   showTeamForms,
   speedSaveEnabled,
   TABS,
@@ -881,7 +883,10 @@ function handleAction(drill, action, node) {
       valueLabel: `${decision.score} ${drill.trackLabel || "reps"}`,
       details: { seconds: drill.durationSec || 0 },
     });
+    const cleared = scoreFieldAfterSave();
+    if (input) input.value = cleared.inputValue;
     resetTimerState(drill);
+    state.timer.draftScore = cleared.draftScore;
     render();
   }
 }
@@ -1022,14 +1027,14 @@ async function loadRecords() {
 }
 
 function persistRecords() {
-  const capped = cappedRecords(state.records, CACHE_CAP, (drillId) => {
+  const payload = recordsToStore(state.records, Boolean(state.player), CACHE_CAP, (drillId) => {
     const drill = state.drills.find((item) => item.id === drillId);
     return drill ? isLowerBetter(drill) : false;
   });
   try {
-    window.localStorage.setItem(cacheKey(), JSON.stringify(capped));
-  } catch (error) {
-    state.toast = error.message || "Could not save on this device.";
+    window.localStorage.setItem(cacheKey(), JSON.stringify(payload));
+  } catch {
+    state.toast = storageFailureMessage();
   }
 }
 

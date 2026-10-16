@@ -322,6 +322,18 @@ try {
     file: await shot(send, path.join(outDir, "reject-score.png")),
   });
 
+  const beforeDuplicate = await countEntries();
+  await evaluate(send, `document.querySelector("[data-score-input]").value = "9"`);
+  await clickText("SAVE SCORE");
+  const clearedScore = await evaluate(send, `document.querySelector("[data-score-input]").value`);
+  await clickText("SAVE SCORE");
+  view = await evaluate(send, measureExpression);
+  note({
+    name: "score-cleared",
+    pass: clearedScore === "" && await countEntries() === beforeDuplicate + 1 && view.text.includes("Enter a score to save.") && view.text.includes("9 juggles"),
+    file: await shot(send, path.join(outDir, "score-cleared.png")),
+  });
+
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await openHash(send, "/#/drill/day2-sole-touch-box-one-foot");
   await waitFor(send, `document.body.innerText.includes("Set 1 of 3")`);
