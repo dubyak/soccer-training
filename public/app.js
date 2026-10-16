@@ -4,7 +4,7 @@ import {
   afterSetSave,
   allowRepIncrement,
   allowSpeedStart,
-  capEntries,
+  cappedRecords,
   chooseSessionKey,
   freshTimer,
   movedCopy,
@@ -378,7 +378,7 @@ function renderDrill(drillId) {
           </div>
           <div class="instr">
             <div class="instruction-list">${renderInstructionRows(drill)}</div>
-            ${labels.length || clips.length ? `<div class="chips">${labels.map((note) => `<span class="chip">${escapeHtml(note.label)}</span>`).join("")}${clips.length ? `<button type="button" class="chip" data-action="use-video" data-video="">Standard</button>` : ""}${clips.map((note) => `<button type="button" class="chip" data-action="use-video" data-video="${escapeHtml(note.video)}">${escapeHtml(note.label)}</button>`).join("")}</div>` : ""}
+            ${labels.length || clips.length ? `<div class="chips">${labels.map((note) => `<span class="chip">${escapeHtml(note.label)}</span>`).join("")}${clips.length ? `<button type="button" class="chip${clipName === drill.video ? " is-on" : ""}" data-action="use-video" data-video="">Standard</button>` : ""}${clips.map((note) => `<button type="button" class="chip${clipName === note.video ? " is-on" : ""}" data-action="use-video" data-video="${escapeHtml(note.video)}">${escapeHtml(note.label)}</button>`).join("")}</div>` : ""}
           </div>
           <div class="pager">
             ${previous ? `<button class="ghost" data-nav="#/drill/${previous.id}">Previous</button>` : `<span></span>`}
@@ -740,7 +740,7 @@ function renderPanel(drill, timerState, best) {
       </div>
       <div class="action-dock">
         <button class="btn-pop" data-action="reps-toggle">${timerState.phase === "running" ? "PAUSE" : timerState.phase === "paused" ? "RESUME" : "START"}</button>
-        <button class="btn-pop" data-action="reps-plus">ADD 1 GOOD REP</button>
+        <button class="btn-pop" data-action="reps-plus" ${allowRepIncrement(timerState) ? "" : "disabled"}>ADD 1 GOOD REP</button>
         <button class="btn-pop" data-action="reps-save" ${timerState.count ? "" : "disabled"}>SAVE SCORE</button>
       </div>
     `;
@@ -843,7 +843,7 @@ function handleAction(drill, action, node) {
       valueLabel: `${timer.count} ${drill.trackLabel || "reps"}`,
       details: { seconds: drill.durationSec || 60 },
     });
-    state.timer = afterSetSave(state.timer, drill.sets);
+    state.timer = afterSetSave(state.timer, drill.sets, stopTimer);
     render();
     return;
   }
@@ -1022,11 +1022,10 @@ async function loadRecords() {
 }
 
 function persistRecords() {
-  const capped = Object.fromEntries(Object.entries(state.records).map(([drillId, entries]) => {
+  const capped = cappedRecords(state.records, CACHE_CAP, (drillId) => {
     const drill = state.drills.find((item) => item.id === drillId);
-    return [drillId, capEntries(entries, CACHE_CAP, drill ? isLowerBetter(drill) : false)];
-  }));
-  state.records = capped;
+    return drill ? isLowerBetter(drill) : false;
+  });
   try {
     window.localStorage.setItem(cacheKey(), JSON.stringify(capped));
   } catch (error) {

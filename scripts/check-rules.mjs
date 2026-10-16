@@ -4,6 +4,7 @@ import {
   afterSetSave,
   allowRepIncrement,
   allowSpeedStart,
+  cappedRecords,
   capEntries,
   chooseSessionKey,
   movedCopy,
@@ -76,14 +77,19 @@ assert.deepEqual(afterHashChange(paused).laps, [1.2]);
 
 assert.equal(scoreDecision("").action, "message");
 assert.equal(scoreDecision("   ").message, "Enter a score to save.");
-assert.equal(scoreDecision("0").action, "ignore");
-assert.equal(scoreDecision("-3").action, "ignore");
+assert.equal(scoreDecision("0").message, "Enter a score to save.");
+assert.equal(scoreDecision("-3").message, "Enter a score to save.");
 assert.equal(scoreDecision("12").score, 12);
 
 const advanced = afterSetSave({ repIndex: 0, count: 4, durationSec: 60, laps: [] }, 3);
 assert.equal(advanced.repIndex, 1);
 assert.equal(advanced.count, 0);
 assert.equal(afterSetSave({ repIndex: 2, count: 4, durationSec: 60 }, 3).repIndex, 2);
+let stopped = 0;
+const cleared = afterSetSave({ phase: "running", intervalId: 9, repIndex: 0, count: 2, durationSec: 60 }, 3, () => { stopped += 1; });
+assert.equal(stopped, 1);
+assert.equal(cleared.intervalId, null);
+assert.equal(cleared.phase, "idle");
 
 assert.equal(allowRepIncrement({ phase: "idle", mode: "reps", remainingSec: 60 }), false);
 assert.equal(allowRepIncrement({ phase: "running", mode: "reps", remainingSec: 0 }), false);
@@ -99,10 +105,25 @@ const kept = parseCache({
   drill: [
     { score: 0, clientId: "a", createdAt: "2026-10-16T00:00:00.000Z" },
     { score: 4, clientId: "b", createdAt: "2026-10-16T00:00:00.000Z" },
-    { score: 4, clientId: "", createdAt: "2026-10-16T00:00:00.000Z" },
+    { score: 4, createdAt: "2026-10-15T00:00:00.000Z" },
+    { score: 5, clientId: "", createdAt: "2026-10-14T00:00:00.000Z" },
   ],
 });
-assert.deepEqual(kept.drill.map((entry) => entry.clientId), ["b"]);
+assert.deepEqual(kept.drill.map((entry) => entry.clientId), [
+  "b",
+  "drill|2026-10-15T00:00:00.000Z|4",
+  "drill|2026-10-14T00:00:00.000Z|5",
+]);
+const history = Array.from({ length: 25 }, (_, index) => ({
+  clientId: `c${index}`,
+  score: index === 0 ? 100 : index,
+  createdAt: `2026-10-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
+}));
+const memory = { drill: history };
+const stored = cappedRecords(memory, 20, () => false);
+assert.equal(memory.drill.length, 25);
+assert.equal(stored.drill.length, 20);
+assert.equal(stored.drill[0].clientId, "c0");
 
 const rows = [
   { clientId: "best", score: 9, createdAt: "2026-10-01T00:00:00.000Z" },

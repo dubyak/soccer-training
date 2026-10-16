@@ -117,13 +117,15 @@ export function afterHashChange(timer) {
 
 export function scoreDecision(raw) {
   const text = String(raw ?? "").trim();
-  if (!text) return { action: "message", message: "Enter a score to save." };
   const value = Number(text);
-  if (!Number.isFinite(value) || value <= 0) return { action: "ignore" };
+  if (!text || !Number.isFinite(value) || value <= 0) {
+    return { action: "message", message: "Enter a score to save." };
+  }
   return { action: "save", score: value };
 }
 
-export function afterSetSave(timer, sets) {
+export function afterSetSave(timer, sets, stop) {
+  if (typeof stop === "function") stop();
   const total = Math.max(Number(sets) || 1, 1);
   return {
     ...timer,
@@ -151,14 +153,18 @@ export function speedSaveEnabled(timer) {
   return Boolean(timer && timer.phase !== "running" && (timer.laps || []).length);
 }
 
-function storedEntry(entry) {
+function scoreableEntry(entry) {
   return Boolean(entry)
     && typeof entry === "object"
     && Number.isFinite(entry.score)
     && entry.score > 0
-    && typeof entry.clientId === "string"
-    && entry.clientId.length > 0
     && !Number.isNaN(Date.parse(entry.createdAt));
+}
+
+export function stableClientId(drillId, entry) {
+  if (typeof entry?.clientId === "string" && entry.clientId) return entry.clientId;
+  const id = entry?.drillId || drillId || "drill";
+  return `${id}|${entry?.createdAt}|${entry?.score}`;
 }
 
 export function parseCache(value) {
@@ -166,10 +172,21 @@ export function parseCache(value) {
   const records = {};
   for (const [drillId, entries] of Object.entries(value)) {
     if (!Array.isArray(entries)) continue;
-    const clean = entries.filter(storedEntry);
+    const clean = entries.filter(scoreableEntry).map((entry) => ({
+      ...entry,
+      drillId: entry.drillId || drillId,
+      clientId: stableClientId(drillId, entry),
+    }));
     if (clean.length) records[drillId] = clean;
   }
   return records;
+}
+
+export function cappedRecords(records, cap, lowerBetterFor) {
+  return Object.fromEntries(Object.entries(records || {}).map(([drillId, entries]) => [
+    drillId,
+    capEntries(entries, cap, Boolean(lowerBetterFor?.(drillId))),
+  ]));
 }
 
 export function capEntries(entries, cap, lowerBetter) {

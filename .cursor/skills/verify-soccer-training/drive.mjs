@@ -318,18 +318,22 @@ try {
   view = await evaluate(send, measureExpression);
   note({
     name: "reject-score",
-    pass: !view.text.includes("Enter a score to save.") && await countEntries() === beforeEmpty && !view.text.includes("0 juggles"),
+    pass: view.text.includes("Enter a score to save.") && await countEntries() === beforeEmpty && !view.text.includes("0 juggles"),
     file: await shot(send, path.join(outDir, "reject-score.png")),
   });
 
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await openHash(send, "/#/drill/day2-sole-touch-box-one-foot");
   await waitFor(send, `document.body.innerText.includes("Set 1 of 3")`);
+  const plusDisabled = await evaluate(send, `(() => {
+    const button = [...document.querySelectorAll("button")].find((node) => node.textContent.trim() === "ADD 1 GOOD REP");
+    return Boolean(button && button.disabled);
+  })()`);
   await clickText("ADD 1 GOOD REP");
   let count = await evaluate(send, `document.querySelector(".big-count").textContent`);
   note({
     name: "rep-before-start",
-    pass: count === "0",
+    pass: count === "0" && plusDisabled,
     file: await shot(send, path.join(outDir, "rep-before-start.png")),
   });
   await clickText("START");
@@ -395,7 +399,8 @@ try {
   await openHash(send, warmup);
   await clickText("Beginner");
   let src = await evaluate(send, `document.querySelector(".video-frame video")?.getAttribute("src") || ""`);
-  const beginner = src.includes("FreestyleBoxBeginner");
+  const beginnerOn = await evaluate(send, `document.querySelector("[data-video='FreestyleBoxBeginner']")?.classList.contains("is-on")`);
+  const beginner = src.includes("FreestyleBoxBeginner") && beginnerOn;
   await clickText("Beginner");
   src = await evaluate(send, `document.querySelector(".video-frame video")?.getAttribute("src") || ""`);
   note({

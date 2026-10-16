@@ -189,6 +189,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--teal); outl
 .instruction-copy { font-size: 14px; line-height: 1.35; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 800; color: var(--muted); }
+button.chip { min-height: 44px; }
+.chip.is-on { background: var(--sun); color: var(--ink); }
 .pager { display: flex; justify-content: space-between; gap: 8px; flex: 0 0 auto; }
 .dock { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; }
 .timer-panel {
