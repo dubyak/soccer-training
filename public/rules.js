@@ -227,9 +227,24 @@ export function nextClip(current, drillVideo, chosen) {
   return chosen;
 }
 
+export function legacyClientId(entry) {
+  if (!entry || typeof entry.drillId !== "string" || !entry.drillId) return "";
+  if (typeof entry.createdAt !== "string" || !entry.createdAt) return "";
+  if (!Number.isFinite(Number(entry.score))) return "";
+  return `${entry.drillId}|${entry.createdAt}|${entry.score}`;
+}
+
+export function sameStoredEntry(stored, entry) {
+  if (!entry || typeof entry !== "object") return false;
+  const keys = new Set([entry.clientId, legacyClientId(entry)].filter((key) => typeof key === "string" && key));
+  return (stored || []).some((row) => {
+    if (!row || typeof row !== "object") return false;
+    return keys.has(row.clientId) || keys.has(legacyClientId(row));
+  });
+}
+
 export function missingClientIds(serverEntries, localEntries) {
-  const seen = new Set((serverEntries || []).map((entry) => entry && entry.clientId));
-  return (localEntries || []).filter((entry) => entry?.clientId && !seen.has(entry.clientId));
+  return (localEntries || []).filter((entry) => entry?.clientId && !sameStoredEntry(serverEntries, entry));
 }
 
 export function mergeByClientId(serverRecords, localRecords) {

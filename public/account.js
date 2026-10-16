@@ -286,7 +286,7 @@ export async function loadRecords() {
   }
   const stillPending = [];
   for (const entry of pendingForUser(readQueue(), player.id)) {
-    let uploaded = serverEntries.some((row) => row.clientId === entry.clientId);
+    let uploaded = missingClientIds(serverEntries, [entry]).length === 0;
     if (!uploaded) {
       const uploadAs = uploadUserId(entry, player.id);
       if (uploadAs) {

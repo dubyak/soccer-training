@@ -168,6 +168,21 @@ const merged = mergeByClientId(server, local);
 assert.deepEqual(merged.drill.map((entry) => entry.clientId), ["server", "pending"]);
 assert.equal(mergeByClientId(merged, local).drill.length, 2);
 assert.deepEqual(missingClientIds([{ clientId: "server" }], [{ clientId: "server" }, { clientId: "guest" }]).map((entry) => entry.clientId), ["guest"]);
+const imported = {
+  clientId: "day1-roll-touch|2026-08-01T15:00:00.000Z|9",
+  drillId: "day1-roll-touch",
+  createdAt: "2026-08-01T15:00:00.000Z",
+  score: 9,
+};
+const queuedGuest = {
+  clientId: "ab12",
+  drillId: "day1-roll-touch",
+  createdAt: "2026-08-01T15:00:00.000Z",
+  score: 9,
+};
+assert.deepEqual(missingClientIds([imported], [queuedGuest]), []);
+assert.equal(missingClientIds([queuedGuest], [{ ...imported, clientId: imported.clientId }]).length, 0);
+assert.equal(missingClientIds([imported], [{ ...queuedGuest, createdAt: "2026-08-02T15:00:00.000Z" }]).length, 1);
 assert.equal(shouldClearGuest(false), false);
 assert.equal(shouldClearGuest(true), true);
 
