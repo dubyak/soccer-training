@@ -168,6 +168,36 @@ const local = { drill: [{ clientId: "pending", score: 2, createdAt: "2026-10-16T
 const merged = mergeByClientId(server, local);
 assert.deepEqual(merged.drill.map((entry) => entry.clientId), ["server", "pending"]);
 assert.equal(mergeByClientId(merged, local).drill.length, 2);
+const clocked = mergeByClientId(
+  { drill: [{ clientId: "same", score: 1, createdAt: "2026-10-16T00:00:00.000Z", receivedAt: "2026-10-16T12:00:00.000Z" }] },
+  { drill: [{ clientId: "same", score: 1, createdAt: "2026-10-16T00:00:00.000Z" }] },
+);
+assert.equal(clocked.drill.length, 1);
+assert.equal(clocked.drill[0].receivedAt, "2026-10-16T12:00:00.000Z");
+assert.equal(
+  mergeByClientId(clocked, { drill: [{ clientId: "same", score: 1, createdAt: "2026-10-16T00:00:00.000Z" }] }).drill[0].receivedAt,
+  "2026-10-16T12:00:00.000Z",
+);
+const legacyCreated = "2026-08-01T15:00:00.000Z";
+const legacyServerEntry = {
+  clientId: `day1-roll-touch|${legacyCreated}|9`,
+  drillId: "day1-roll-touch",
+  createdAt: legacyCreated,
+  score: 9,
+  receivedAt: "2026-10-16T12:00:00.000Z",
+};
+const randomCached = {
+  clientId: "ab12",
+  drillId: "day1-roll-touch",
+  createdAt: legacyCreated,
+  score: 9,
+};
+const reconciled = mergeByClientId({ drill: [legacyServerEntry] }, { drill: [randomCached] });
+assert.equal(reconciled.drill.length, 1);
+assert.equal(reconciled.drill[0].clientId, legacyServerEntry.clientId);
+assert.equal(reconciled.drill[0].receivedAt, "2026-10-16T12:00:00.000Z");
+assert.equal(mergeByClientId(reconciled, { drill: [randomCached] }).drill.length, 1);
+assert.equal(mergeByClientId(reconciled, { drill: [randomCached] }).drill[0].receivedAt, "2026-10-16T12:00:00.000Z");
 assert.deepEqual(missingClientIds([{ clientId: "server" }], [{ clientId: "server" }, { clientId: "guest" }]).map((entry) => entry.clientId), ["guest"]);
 const imported = {
   clientId: "day1-roll-touch|2026-08-01T15:00:00.000Z|9",
@@ -228,6 +258,14 @@ assert.equal(saveFailureDisposition({ message: "nope" }, 422), "permanent");
 assert.equal(saveFailureDisposition({ message: "down" }, 503), "retry");
 assert.equal(saveFailureDisposition({ message: "offline" }, 0), "retry");
 assert.equal(saveFailureDisposition(null, 201), "ok");
+assert.equal(saveFailureDisposition({ message: "timeout" }, 408), "retry");
+assert.equal(saveFailureDisposition({ message: "slow down" }, 429), "retry");
+assert.equal(saveFailureDisposition({ message: "signed out" }, 401), "retry");
+assert.equal(saveFailureDisposition({ message: "missing" }, 404), "retry");
+assert.equal(saveFailureDisposition({ message: "forbidden" }, 403), "permanent");
+assert.equal(saveFailureDisposition({ message: "conflict" }, 409), "permanent");
+assert.equal(saveFailureDisposition({ code: "23505", message: "dup" }, undefined), "permanent");
+assert.equal(saveFailureDisposition({ code: "23505", message: "dup" }, 409), "permanent");
 const weekNow = new Date("2026-10-16T12:00:00.000Z");
 assert.equal(practiceInstant("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-08-01T00:00:00.000Z");
 assert.equal(practiceInstant("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-10-16T12:00:00.000Z");
