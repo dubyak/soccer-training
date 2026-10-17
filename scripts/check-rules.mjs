@@ -268,6 +268,9 @@ assert.equal(saveFailureDisposition({ message: "signed out" }, 401), "retry");
 assert.equal(saveFailureDisposition({ message: "missing" }, 404), "retry");
 assert.equal(saveFailureDisposition({ message: "forbidden" }, 403), "permanent");
 assert.equal(saveFailureDisposition({ message: "conflict" }, 409), "permanent");
+assert.equal(saveFailureDisposition({ message: "gone" }, 410), "permanent");
+assert.equal(saveFailureDisposition({ message: "too big" }, 413), "permanent");
+assert.equal(saveFailureDisposition({ message: "type" }, 415), "permanent");
 assert.equal(saveFailureDisposition({ code: "23505", message: "dup" }, undefined), "permanent");
 assert.equal(saveFailureDisposition({ code: "23505", message: "dup" }, 409), "permanent");
 assert.equal(guestCopyAfterFailure(saveFailureDisposition({ message: "timeout" }, 408)), "keep");
@@ -275,6 +278,8 @@ assert.equal(guestCopyAfterFailure(saveFailureDisposition({ message: "slow down"
 assert.equal(guestCopyAfterFailure(saveFailureDisposition({ message: "signed out" }, 401)), "keep");
 assert.equal(guestCopyAfterFailure(saveFailureDisposition({ code: "23514", message: "check" }, 400)), "drop");
 assert.equal(guestCopyAfterFailure("retry"), "keep");
+assert.equal(guestCopyAfterFailure("permanent", "read"), "keep");
+assert.equal(guestCopyAfterFailure("permanent", "upload"), "drop");
 
 const playerA = { drill: [{ clientId: "a-save", score: 4, createdAt: "2026-08-01T15:00:00.000Z" }] };
 const playerB = { drill: [{ clientId: "b-save", score: 8, createdAt: "2026-08-02T15:00:00.000Z" }] };
@@ -309,6 +314,17 @@ assert.equal(readHeldRecords(savedB.holds, "soccer-training-v1:player-b", () => 
 assert.throws(() => storeHeldRecords({}, "soccer-training-v1", [playerA], () => {
   throw new TypeError("bad record");
 }), TypeError);
+const blocked = storeHeldRecords({}, "soccer-training-v1:player-a", [playerA], () => {
+  throw new DOMException("blocked", "SecurityError");
+});
+assert.equal(blocked.notice, storageFailureMessage());
+assert.equal(blocked.holds["soccer-training-v1:player-a"].drill[0].clientId, "a-save");
+const firefoxQuota = new DOMException("quota", "NS_ERROR_DOM_QUOTA_REACHED");
+const firefoxHeld = storeHeldRecords({}, "soccer-training-v1:player-a", [playerA], () => {
+  throw firefoxQuota;
+});
+assert.equal(firefoxHeld.notice, storageFailureMessage());
+assert.equal(firefoxHeld.stored, null);
 
 const pendingQueue = {
   "user-a": [
@@ -321,14 +337,26 @@ const heldQueue = commitPendingQueue(pendingQueue, (payload) => {
   attempts.push(payload["user-a"].map((entry) => entry.clientId));
   if (payload["user-a"].length > 1) throw quotaError();
 });
-assert.deepEqual(attempts, [["old", "new"]]);
+assert.deepEqual(attempts, [["old", "new"], ["new"]]);
 assert.equal(heldQueue.status, "held");
 assert.deepEqual(heldQueue.held["user-a"].map((entry) => entry.clientId), ["old", "new"]);
 assert.equal(heldQueue.notice, storageFailureMessage());
+const storedOnDisk = [];
+commitPendingQueue(pendingQueue, (payload) => {
+  if (payload["user-a"].length > 1) throw quotaError();
+  storedOnDisk.push(payload["user-a"].map((entry) => entry.clientId));
+});
+assert.deepEqual(storedOnDisk, [["new"]]);
 const storedQueue = commitPendingQueue(pendingQueue, () => {});
 assert.equal(storedQueue.status, "stored");
-assert.equal(storedQueue.held, null);
+assert.deepEqual(storedQueue.held, {});
 assert.equal(storedQueue.notice, null);
+const mergedQueue = overlayHeldPending(
+  { "user-b": [{ clientId: "b", score: 1, ownerId: "user-b" }] },
+  heldQueue.held,
+);
+assert.deepEqual(pendingForUser(mergedQueue, "user-a").map((entry) => entry.clientId), ["old", "new"]);
+assert.deepEqual(pendingForUser(mergedQueue, "user-b").map((entry) => entry.clientId), ["b"]);
 assert.throws(() => commitPendingQueue(pendingQueue, () => {
   throw new TypeError("bad queue");
 }), TypeError);
