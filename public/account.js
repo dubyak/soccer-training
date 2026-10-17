@@ -1,8 +1,12 @@
 import { createClient } from "/vendor/supabase.js?v=__ASSET__";
 import { supabasePublic } from "/config.js?v=__ASSET__";
 import {
+  commitPendingQueue,
   finishPendingRetry,
+  guestCopyAfterFailure,
   mergeByClientId,
+  overlayHeldPending,
+  resultAfterUpload,
   missingClientIds,
   parseCache,
   pendingForUser,
@@ -10,7 +14,6 @@ import {
   readPendingQueue,
   saveFailureDisposition,
   shouldClearGuest,
-  storageFailureMessage,
   uploadUserId,
 } from "/rules.js?v=__ASSET__";
 
@@ -115,7 +118,8 @@ async function playerFrom(user) {
 function fail(error, fallback, status) {
   if (!error) return;
   const failure = new Error(error.message || fallback);
-  failure.permanent = saveFailureDisposition(error, status) === "permanent";
+  failure.disposition = saveFailureDisposition(error, status);
+  failure.permanent = failure.disposition === "permanent";
   throw failure;
 }
 
@@ -213,39 +217,24 @@ function toEntry(row) {
 
 const PAGE_SIZE = 1000;
 
-let heldQueue = null;
+let heldByUser = {};
 
 function readQueue() {
-  if (heldQueue) return heldQueue;
+  let stored = {};
   try {
-    return readPendingQueue(window.localStorage.getItem(PENDING_KEY));
+    stored = readPendingQueue(window.localStorage.getItem(PENDING_KEY));
   } catch {
-    return {};
+    stored = {};
   }
-}
-
-function newestOnly(queue) {
-  const next = {};
-  for (const [userId, entries] of Object.entries(queue || {})) {
-    if (Array.isArray(entries) && entries.length) next[userId] = entries.slice(-1);
-  }
-  return next;
+  return overlayHeldPending(stored, heldByUser);
 }
 
 function writeQueue(queue) {
-  const trimmed = newestOnly(queue);
-  const attempts = [queue];
-  if (JSON.stringify(trimmed) !== JSON.stringify(queue)) attempts.push(trimmed);
-  for (const payload of attempts) {
-    try {
-      window.localStorage.setItem(PENDING_KEY, JSON.stringify(payload));
-      heldQueue = null;
-      return payload === queue ? "stored" : "trimmed";
-    } catch {
-    }
-  }
-  heldQueue = queue;
-  return "held";
+  const outcome = commitPendingQueue(queue, (payload) => {
+    window.localStorage.setItem(PENDING_KEY, JSON.stringify(payload));
+  });
+  heldByUser = outcome.held;
+  return outcome;
 }
 
 async function upsertEntries(entries, userId) {
@@ -304,17 +293,29 @@ export async function loadRecords() {
   } else if (missing.length) {
     try {
       await upsertEntries(missing, player.id);
-      if (shouldClearGuest(true)) window.localStorage.removeItem(LEGACY_KEY);
-      serverEntries = await fetchEntries();
     } catch (error) {
       failedGuest = missing;
-      if (error.permanent) {
+      if (guestCopyAfterFailure(error.disposition, "upload") === "drop") {
         notices.push(error.message);
         window.localStorage.removeItem(LEGACY_KEY);
       }
     }
+    if (!failedGuest.length) {
+      try {
+        serverEntries = await fetchEntries();
+        if (shouldClearGuest(true)) window.localStorage.removeItem(LEGACY_KEY);
+      } catch (error) {
+        if (guestCopyAfterFailure(error.disposition, "read") === "drop") {
+          window.localStorage.removeItem(LEGACY_KEY);
+        } else {
+          failedGuest = missing;
+        }
+        if (error?.message) notices.push(error.message);
+      }
+    }
   }
   const stillPending = [];
+  let durabilityNotice = null;
   for (const entry of pendingForUser(readQueue(), player.id)) {
     let uploaded = missingClientIds(serverEntries, [entry]).length === 0;
     if (!uploaded) {
@@ -333,8 +334,10 @@ export async function loadRecords() {
         }
       }
     }
-    writeQueue(finishPendingRetry(readQueue(), player.id, entry.clientId, uploaded));
+    const wrote = writeQueue(finishPendingRetry(readQueue(), player.id, entry.clientId, uploaded));
+    if (wrote.notice) durabilityNotice = wrote.notice;
   }
+  if (durabilityNotice) notices.push(durabilityNotice);
   const local = groupEntries([...failedGuest, ...stillPending]);
   return { records: mergeByClientId(groupEntries(serverEntries), local), notices };
 }
@@ -351,10 +354,11 @@ export async function saveEntry(entry, userId) {
       writeQueue(finishPendingRetry(readQueue(), playerId, owned.clientId, "permanent"));
       throw error;
     }
-    if (queued === "held") throw new Error(storageFailureMessage());
+    if (queued.status === "held") throw new Error(queued.notice);
     throw error;
   }
-  writeQueue(finishPendingRetry(readQueue(), playerId, owned.clientId, true));
+  const settled = writeQueue(finishPendingRetry(readQueue(), playerId, owned.clientId, true));
+  return resultAfterUpload(settled);
 }
 
 export function watchAuth(onChange) {

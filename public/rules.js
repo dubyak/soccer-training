@@ -247,18 +247,131 @@ export function missingClientIds(serverEntries, localEntries) {
   return (localEntries || []).filter((entry) => entry?.clientId && !sameStoredEntry(serverEntries, entry));
 }
 
+function identityKeys(entry) {
+  if (typeof entry?.clientId !== "string" || !entry.clientId) return [];
+  const keys = [entry.clientId];
+  const legacy = legacyClientId(entry);
+  if (legacy && legacy !== entry.clientId) keys.push(legacy);
+  return keys;
+}
+
+function preferStoredCopy(current, incoming, fromServer) {
+  if (!current) return { ...incoming };
+  const receivedAt = fromServer
+    ? (incoming.receivedAt || current.receivedAt || null)
+    : (current.receivedAt || incoming.receivedAt || null);
+  return fromServer
+    ? { ...current, ...incoming, receivedAt }
+    : { ...incoming, ...current, receivedAt };
+}
+
 export function mergeByClientId(serverRecords, localRecords) {
   const records = {};
   const ids = new Set([...Object.keys(serverRecords || {}), ...Object.keys(localRecords || {})]);
   for (const drillId of ids) {
-    const byId = new Map();
-    for (const entry of [...(serverRecords?.[drillId] || []), ...(localRecords?.[drillId] || [])]) {
-      if (entry?.clientId) byId.set(entry.clientId, entry);
-    }
-    const list = [...byId.values()].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    const list = [];
+    const index = new Map();
+    const absorb = (entry, fromServer) => {
+      const keys = identityKeys(entry);
+      if (!keys.length) return;
+      let found = -1;
+      for (const key of keys) {
+        if (index.has(key)) {
+          found = index.get(key);
+          break;
+        }
+      }
+      if (found === -1) {
+        found = list.length;
+        list.push({ ...entry });
+      } else {
+        list[found] = preferStoredCopy(list[found], entry, fromServer);
+      }
+      for (const key of identityKeys(list[found])) index.set(key, found);
+    };
+    for (const entry of localRecords?.[drillId] || []) absorb(entry, false);
+    for (const entry of serverRecords?.[drillId] || []) absorb(entry, true);
+    list.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     if (list.length) records[drillId] = list;
   }
   return records;
+}
+
+export function readHeldRecords(holds, key, readStored) {
+  if (holds && typeof holds === "object" && !Array.isArray(holds) && Object.prototype.hasOwnProperty.call(holds, key)) {
+    return holds[key];
+  }
+  return readStored(key);
+}
+
+function storageRefused(error) {
+  return typeof DOMException === "function" && error instanceof DOMException;
+}
+
+export function storeHeldRecords(holds, key, payloads, writeStored) {
+  const next = holds && typeof holds === "object" && !Array.isArray(holds) ? { ...holds } : {};
+  const list = Array.isArray(payloads) ? payloads : [];
+  for (const payload of list) {
+    try {
+      writeStored(key, payload);
+      delete next[key];
+      return {
+        holds: next,
+        stored: payload,
+        notice: payload === list[0] ? null : storageFailureMessage(),
+      };
+    } catch (error) {
+      if (!storageRefused(error)) throw error;
+    }
+  }
+  if (list.length) next[key] = list[0];
+  return { holds: next, stored: null, notice: storageFailureMessage() };
+}
+
+export function newestPending(queue) {
+  const next = {};
+  for (const [userId, entries] of Object.entries(queue || {})) {
+    if (Array.isArray(entries) && entries.length) next[userId] = [entries[entries.length - 1]];
+  }
+  return next;
+}
+
+export function overlayHeldPending(stored, holds) {
+  const next = copyQueue(stored);
+  if (!holds || typeof holds !== "object" || Array.isArray(holds)) return next;
+  for (const [userId, entries] of Object.entries(holds)) {
+    if (typeof userId !== "string" || !userId || !Array.isArray(entries)) continue;
+    if (entries.length) next[userId] = entries.map((entry) => ({ ...entry }));
+    else delete next[userId];
+  }
+  return next;
+}
+
+export function commitPendingQueue(queue, commit) {
+  try {
+    commit(queue);
+    return { status: "stored", held: {}, notice: null };
+  } catch (error) {
+    if (!storageRefused(error)) throw error;
+    const compact = newestPending(queue);
+    if (JSON.stringify(compact) !== JSON.stringify(queue)) {
+      try {
+        commit(compact);
+      } catch (compactError) {
+        if (!storageRefused(compactError)) throw compactError;
+      }
+    }
+    return { status: "held", held: copyQueue(queue), notice: storageFailureMessage() };
+  }
+}
+
+export function resultAfterUpload(cleanup) {
+  return { saved: true, notice: cleanup?.status === "held" ? cleanup.notice : null };
+}
+
+export function guestCopyAfterFailure(disposition, source = "upload") {
+  if (source === "read") return "keep";
+  return disposition === "permanent" ? "drop" : "keep";
 }
 
 export function shouldClearGuest(uploadSucceeded) {
@@ -334,11 +447,14 @@ export function dropPending(queue, userId, clientId) {
   return next;
 }
 
+const PERMANENT_STATUS = new Set([400, 403, 409, 410, 413, 415, 422]);
+const PERMANENT_CODE = new Set(["23514", "23505"]);
+
 export function saveFailureDisposition(error, status) {
   if (!error) return "ok";
   const http = Number(status);
   const code = String(error.code || "");
-  if ((http >= 400 && http < 500) || code === "23514") return "permanent";
+  if (PERMANENT_CODE.has(code) || PERMANENT_STATUS.has(http)) return "permanent";
   return "retry";
 }
 

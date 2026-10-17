@@ -14,9 +14,15 @@ import {
   movedCopy,
   nextClip,
   countsThisWeek,
+  commitPendingQueue,
   dropPending,
   finishPendingRetry,
+  guestCopyAfterFailure,
+  overlayHeldPending,
+  readHeldRecords,
+  resultAfterUpload,
   saveFailureDisposition,
+  storeHeldRecords,
   mergeByClientId,
   missingClientIds,
   parseCache,
@@ -168,6 +174,36 @@ const local = { drill: [{ clientId: "pending", score: 2, createdAt: "2026-10-16T
 const merged = mergeByClientId(server, local);
 assert.deepEqual(merged.drill.map((entry) => entry.clientId), ["server", "pending"]);
 assert.equal(mergeByClientId(merged, local).drill.length, 2);
+const clocked = mergeByClientId(
+  { drill: [{ clientId: "same", score: 1, createdAt: "2026-10-16T00:00:00.000Z", receivedAt: "2026-10-16T12:00:00.000Z" }] },
+  { drill: [{ clientId: "same", score: 1, createdAt: "2026-10-16T00:00:00.000Z" }] },
+);
+assert.equal(clocked.drill.length, 1);
+assert.equal(clocked.drill[0].receivedAt, "2026-10-16T12:00:00.000Z");
+assert.equal(
+  mergeByClientId(clocked, { drill: [{ clientId: "same", score: 1, createdAt: "2026-10-16T00:00:00.000Z" }] }).drill[0].receivedAt,
+  "2026-10-16T12:00:00.000Z",
+);
+const legacyCreated = "2026-08-01T15:00:00.000Z";
+const legacyServerEntry = {
+  clientId: `day1-roll-touch|${legacyCreated}|9`,
+  drillId: "day1-roll-touch",
+  createdAt: legacyCreated,
+  score: 9,
+  receivedAt: "2026-10-16T12:00:00.000Z",
+};
+const randomCached = {
+  clientId: "ab12",
+  drillId: "day1-roll-touch",
+  createdAt: legacyCreated,
+  score: 9,
+};
+const reconciled = mergeByClientId({ drill: [legacyServerEntry] }, { drill: [randomCached] });
+assert.equal(reconciled.drill.length, 1);
+assert.equal(reconciled.drill[0].clientId, legacyServerEntry.clientId);
+assert.equal(reconciled.drill[0].receivedAt, "2026-10-16T12:00:00.000Z");
+assert.equal(mergeByClientId(reconciled, { drill: [randomCached] }).drill.length, 1);
+assert.equal(mergeByClientId(reconciled, { drill: [randomCached] }).drill[0].receivedAt, "2026-10-16T12:00:00.000Z");
 assert.deepEqual(missingClientIds([{ clientId: "server" }], [{ clientId: "server" }, { clientId: "guest" }]).map((entry) => entry.clientId), ["guest"]);
 const imported = {
   clientId: "day1-roll-touch|2026-08-01T15:00:00.000Z|9",
@@ -228,6 +264,104 @@ assert.equal(saveFailureDisposition({ message: "nope" }, 422), "permanent");
 assert.equal(saveFailureDisposition({ message: "down" }, 503), "retry");
 assert.equal(saveFailureDisposition({ message: "offline" }, 0), "retry");
 assert.equal(saveFailureDisposition(null, 201), "ok");
+assert.equal(saveFailureDisposition({ message: "timeout" }, 408), "retry");
+assert.equal(saveFailureDisposition({ message: "slow down" }, 429), "retry");
+assert.equal(saveFailureDisposition({ message: "signed out" }, 401), "retry");
+assert.equal(saveFailureDisposition({ message: "missing" }, 404), "retry");
+assert.equal(saveFailureDisposition({ message: "forbidden" }, 403), "permanent");
+assert.equal(saveFailureDisposition({ message: "conflict" }, 409), "permanent");
+assert.equal(saveFailureDisposition({ message: "gone" }, 410), "permanent");
+assert.equal(saveFailureDisposition({ message: "too big" }, 413), "permanent");
+assert.equal(saveFailureDisposition({ message: "type" }, 415), "permanent");
+assert.equal(saveFailureDisposition({ code: "23505", message: "dup" }, undefined), "permanent");
+assert.equal(saveFailureDisposition({ code: "23505", message: "dup" }, 409), "permanent");
+assert.equal(guestCopyAfterFailure(saveFailureDisposition({ message: "timeout" }, 408)), "keep");
+assert.equal(guestCopyAfterFailure(saveFailureDisposition({ message: "slow down" }, 429)), "keep");
+assert.equal(guestCopyAfterFailure(saveFailureDisposition({ message: "signed out" }, 401)), "keep");
+assert.equal(guestCopyAfterFailure(saveFailureDisposition({ code: "23514", message: "check" }, 400)), "drop");
+assert.equal(guestCopyAfterFailure("retry"), "keep");
+assert.equal(guestCopyAfterFailure("permanent", "read"), "keep");
+assert.equal(guestCopyAfterFailure("permanent", "upload"), "drop");
+
+const playerA = { drill: [{ clientId: "a-save", score: 4, createdAt: "2026-08-01T15:00:00.000Z" }] };
+const playerB = { drill: [{ clientId: "b-save", score: 8, createdAt: "2026-08-02T15:00:00.000Z" }] };
+const disk = new Map([
+  ["soccer-training-v1:player-b", playerB],
+]);
+let holds = {};
+const quotaError = () => new DOMException("quota", "QuotaExceededError");
+const failedHold = storeHeldRecords(holds, "soccer-training-v1:player-a", [playerA], () => {
+  throw quotaError();
+});
+holds = failedHold.holds;
+assert.equal(failedHold.notice, storageFailureMessage());
+let readKey = "";
+const loadedB = readHeldRecords(holds, "soccer-training-v1:player-b", (key) => {
+  readKey = key;
+  return disk.get(key);
+});
+assert.equal(readKey, "soccer-training-v1:player-b");
+assert.equal(loadedB.drill[0].clientId, "b-save");
+const savedB = storeHeldRecords(holds, "soccer-training-v1:player-b", [loadedB], (key, payload) => {
+  disk.set(key, payload);
+});
+assert.equal(disk.get("soccer-training-v1:player-b").drill[0].clientId, "b-save");
+assert.equal(disk.has("soccer-training-v1:player-a"), false);
+assert.equal(readHeldRecords(savedB.holds, "soccer-training-v1:player-a", () => ({})).drill[0].clientId, "a-save");
+assert.equal(readHeldRecords(savedB.holds, "soccer-training-v1:player-b", () => ({ drill: [] })).drill.length, 0);
+assert.throws(() => storeHeldRecords({}, "soccer-training-v1", [playerA], () => {
+  throw new TypeError("bad record");
+}), TypeError);
+const blocked = storeHeldRecords({}, "soccer-training-v1:player-a", [playerA], () => {
+  throw new DOMException("blocked", "SecurityError");
+});
+assert.equal(blocked.notice, storageFailureMessage());
+assert.equal(blocked.holds["soccer-training-v1:player-a"].drill[0].clientId, "a-save");
+const firefoxQuota = new DOMException("quota", "NS_ERROR_DOM_QUOTA_REACHED");
+const firefoxHeld = storeHeldRecords({}, "soccer-training-v1:player-a", [playerA], () => {
+  throw firefoxQuota;
+});
+assert.equal(firefoxHeld.notice, storageFailureMessage());
+assert.equal(firefoxHeld.stored, null);
+
+const pendingQueue = {
+  "user-a": [
+    { clientId: "old", score: 1, ownerId: "user-a" },
+    { clientId: "new", score: 2, ownerId: "user-a" },
+  ],
+};
+const attempts = [];
+const heldQueue = commitPendingQueue(pendingQueue, (payload) => {
+  attempts.push(payload["user-a"].map((entry) => entry.clientId));
+  if (payload["user-a"].length > 1) throw quotaError();
+});
+assert.deepEqual(attempts, [["old", "new"], ["new"]]);
+assert.equal(heldQueue.status, "held");
+assert.deepEqual(heldQueue.held["user-a"].map((entry) => entry.clientId), ["old", "new"]);
+assert.equal(heldQueue.notice, storageFailureMessage());
+const storedOnDisk = [];
+commitPendingQueue(pendingQueue, (payload) => {
+  if (payload["user-a"].length > 1) throw quotaError();
+  storedOnDisk.push(payload["user-a"].map((entry) => entry.clientId));
+});
+assert.deepEqual(storedOnDisk, [["new"]]);
+const storedQueue = commitPendingQueue(pendingQueue, () => {});
+assert.equal(storedQueue.status, "stored");
+assert.deepEqual(storedQueue.held, {});
+assert.equal(storedQueue.notice, null);
+const mergedQueue = overlayHeldPending(
+  { "user-b": [{ clientId: "b", score: 1, ownerId: "user-b" }] },
+  heldQueue.held,
+);
+assert.deepEqual(pendingForUser(mergedQueue, "user-a").map((entry) => entry.clientId), ["old", "new"]);
+assert.deepEqual(pendingForUser(mergedQueue, "user-b").map((entry) => entry.clientId), ["b"]);
+assert.throws(() => commitPendingQueue(pendingQueue, () => {
+  throw new TypeError("bad queue");
+}), TypeError);
+const uploaded = resultAfterUpload({ status: "held", notice: storageFailureMessage() });
+assert.equal(uploaded.saved, true);
+assert.equal(uploaded.notice, storageFailureMessage());
+assert.equal(resultAfterUpload({ status: "stored", notice: null }).notice, null);
 const weekNow = new Date("2026-10-16T12:00:00.000Z");
 assert.equal(practiceInstant("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-08-01T00:00:00.000Z");
 assert.equal(practiceInstant("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-10-16T12:00:00.000Z");
