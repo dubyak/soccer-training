@@ -311,6 +311,57 @@ try {
     file: await shot(send, path.join(outDir, "empty-save.png")),
   });
 
+  const alertVisible = `(() => {
+    const alert = document.querySelector(".timer-panel .sub.is-alert");
+    const panel = document.querySelector(".timer-panel");
+    if (!alert || !panel) return { pass: false };
+    const text = (alert.textContent || "").trim();
+    const clip = panel.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(alert);
+    const rects = [...range.getClientRects()].map((rect) => ({
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      bottom: rect.bottom,
+      width: rect.width,
+      height: rect.height,
+    }));
+    const pass = text === "Enter a score to save." && rects.length > 0 && rects.every((rect) => (
+      rect.width > 0
+      && rect.height > 0
+      && rect.left >= clip.left - 1
+      && rect.right <= clip.right + 1
+      && rect.top >= clip.top - 1
+      && rect.bottom <= clip.bottom + 1
+      && rect.right <= innerWidth + 1
+      && rect.bottom <= innerHeight + 1
+    ));
+    return { pass, text, rects };
+  })()`;
+  for (const viewport of [
+    { name: "390x844", width: 390, height: 844 },
+    { name: "390x664", width: 390, height: 664 },
+  ]) {
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: viewport.width,
+      height: viewport.height,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await evaluate(send, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+    const fit = await evaluate(send, alertVisible);
+    note({
+      name: `score-alert-${viewport.name}`,
+      pass: fit.pass === true,
+      text: fit.text,
+      file: await shot(send, path.join(outDir, `alert-${viewport.name}.png`)),
+    });
+  }
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
+  });
+
   await evaluate(send, `document.querySelector("[data-score-input]").value = "0"`);
   await clickText("SAVE SCORE");
   await evaluate(send, `document.querySelector("[data-score-input]").value = "-3"`);
@@ -470,7 +521,7 @@ try {
   failed = true;
   console.error(error);
 } finally {
-  try { chrome.kill("SIGKILL"); } catch { /* already exited */ }
+  chrome.kill("SIGKILL");
   writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
   await delay(300);
   try {

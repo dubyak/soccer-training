@@ -14,9 +14,13 @@ import {
   movedCopy,
   nextClip,
   countsThisWeek,
+  commitPendingQueue,
   dropPending,
   finishPendingRetry,
+  guestCopyAfterFailure,
+  readHeldRecords,
   saveFailureDisposition,
+  storeHeldRecords,
   mergeByClientId,
   missingClientIds,
   parseCache,
@@ -266,6 +270,68 @@ assert.equal(saveFailureDisposition({ message: "forbidden" }, 403), "permanent")
 assert.equal(saveFailureDisposition({ message: "conflict" }, 409), "permanent");
 assert.equal(saveFailureDisposition({ code: "23505", message: "dup" }, undefined), "permanent");
 assert.equal(saveFailureDisposition({ code: "23505", message: "dup" }, 409), "permanent");
+assert.equal(guestCopyAfterFailure(saveFailureDisposition({ message: "timeout" }, 408)), "keep");
+assert.equal(guestCopyAfterFailure(saveFailureDisposition({ message: "slow down" }, 429)), "keep");
+assert.equal(guestCopyAfterFailure(saveFailureDisposition({ message: "signed out" }, 401)), "keep");
+assert.equal(guestCopyAfterFailure(saveFailureDisposition({ code: "23514", message: "check" }, 400)), "drop");
+assert.equal(guestCopyAfterFailure("retry"), "keep");
+
+const playerA = { drill: [{ clientId: "a-save", score: 4, createdAt: "2026-08-01T15:00:00.000Z" }] };
+const playerB = { drill: [{ clientId: "b-save", score: 8, createdAt: "2026-08-02T15:00:00.000Z" }] };
+const disk = new Map([
+  ["soccer-training-v1:player-b", playerB],
+]);
+let holds = {};
+const quotaError = () => {
+  const error = new Error("quota");
+  error.name = "QuotaExceededError";
+  return error;
+};
+const failedHold = storeHeldRecords(holds, "soccer-training-v1:player-a", [playerA], () => {
+  throw quotaError();
+});
+holds = failedHold.holds;
+assert.equal(failedHold.notice, storageFailureMessage());
+let readKey = "";
+const loadedB = readHeldRecords(holds, "soccer-training-v1:player-b", (key) => {
+  readKey = key;
+  return disk.get(key);
+});
+assert.equal(readKey, "soccer-training-v1:player-b");
+assert.equal(loadedB.drill[0].clientId, "b-save");
+const savedB = storeHeldRecords(holds, "soccer-training-v1:player-b", [loadedB], (key, payload) => {
+  disk.set(key, payload);
+});
+assert.equal(disk.get("soccer-training-v1:player-b").drill[0].clientId, "b-save");
+assert.equal(disk.has("soccer-training-v1:player-a"), false);
+assert.equal(readHeldRecords(savedB.holds, "soccer-training-v1:player-a", () => ({})).drill[0].clientId, "a-save");
+assert.equal(readHeldRecords(savedB.holds, "soccer-training-v1:player-b", () => ({ drill: [] })).drill.length, 0);
+assert.throws(() => storeHeldRecords({}, "soccer-training-v1", [playerA], () => {
+  throw new TypeError("bad record");
+}), TypeError);
+
+const pendingQueue = {
+  "user-a": [
+    { clientId: "old", score: 1, ownerId: "user-a" },
+    { clientId: "new", score: 2, ownerId: "user-a" },
+  ],
+};
+const attempts = [];
+const heldQueue = commitPendingQueue(pendingQueue, (payload) => {
+  attempts.push(payload["user-a"].map((entry) => entry.clientId));
+  if (payload["user-a"].length > 1) throw quotaError();
+});
+assert.deepEqual(attempts, [["old", "new"]]);
+assert.equal(heldQueue.status, "held");
+assert.deepEqual(heldQueue.held["user-a"].map((entry) => entry.clientId), ["old", "new"]);
+assert.equal(heldQueue.notice, storageFailureMessage());
+const storedQueue = commitPendingQueue(pendingQueue, () => {});
+assert.equal(storedQueue.status, "stored");
+assert.equal(storedQueue.held, null);
+assert.equal(storedQueue.notice, null);
+assert.throws(() => commitPendingQueue(pendingQueue, () => {
+  throw new TypeError("bad queue");
+}), TypeError);
 const weekNow = new Date("2026-10-16T12:00:00.000Z");
 assert.equal(practiceInstant("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-08-01T00:00:00.000Z");
 assert.equal(practiceInstant("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-10-16T12:00:00.000Z");

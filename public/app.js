@@ -11,10 +11,11 @@ import {
   movedCopy,
   nextClip,
   parseCache,
+  readHeldRecords,
   recordsToStore,
+  storeHeldRecords,
   scoreDecision,
   scoreFieldAfterSave,
-  storageFailureMessage,
   showTeamForms,
   speedSaveEnabled,
   TABS,
@@ -1030,15 +1031,17 @@ function cacheKey() {
   return state.player ? `${STORAGE_KEY}:${state.player.id}` : STORAGE_KEY;
 }
 
-let heldRecords = null;
+let heldRecords = {};
 
 function readCache() {
-  if (heldRecords) return heldRecords;
-  try {
-    return parseCache(JSON.parse(window.localStorage.getItem(cacheKey()) || "{}"));
-  } catch {
-    return {};
-  }
+  const key = cacheKey();
+  return readHeldRecords(heldRecords, key, (storageKey) => {
+    try {
+      return parseCache(JSON.parse(window.localStorage.getItem(storageKey) || "{}"));
+    } catch {
+      return {};
+    }
+  });
 }
 
 let loadTicket = 0;
@@ -1068,19 +1071,13 @@ function persistRecords() {
   };
   const full = recordsToStore(state.records, Boolean(state.player), CACHE_CAP, lowerBetterFor);
   const capped = recordsToStore(state.records, true, CACHE_CAP, lowerBetterFor);
-  const attempts = [full];
-  if (JSON.stringify(capped) !== JSON.stringify(full)) attempts.push(capped);
-  for (const payload of attempts) {
-    try {
-      window.localStorage.setItem(cacheKey(), JSON.stringify(payload));
-      heldRecords = null;
-      state.ui.storageError = payload === full ? null : storageFailureMessage();
-      return;
-    } catch {
-    }
-  }
-  heldRecords = full;
-  state.ui.storageError = storageFailureMessage();
+  const payloads = [full];
+  if (JSON.stringify(capped) !== JSON.stringify(full)) payloads.push(capped);
+  const outcome = storeHeldRecords(heldRecords, cacheKey(), payloads, (key, payload) => {
+    window.localStorage.setItem(key, JSON.stringify(payload));
+  });
+  heldRecords = outcome.holds;
+  state.ui.storageError = outcome.notice;
 }
 
 function getEntries(drillId) {

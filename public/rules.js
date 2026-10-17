@@ -247,18 +247,99 @@ export function missingClientIds(serverEntries, localEntries) {
   return (localEntries || []).filter((entry) => entry?.clientId && !sameStoredEntry(serverEntries, entry));
 }
 
+function identityKeys(entry) {
+  if (typeof entry?.clientId !== "string" || !entry.clientId) return [];
+  const keys = [entry.clientId];
+  const legacy = legacyClientId(entry);
+  if (legacy && legacy !== entry.clientId) keys.push(legacy);
+  return keys;
+}
+
+function preferStoredCopy(current, incoming, fromServer) {
+  if (!current) return { ...incoming };
+  const receivedAt = fromServer
+    ? (incoming.receivedAt || current.receivedAt || null)
+    : (current.receivedAt || incoming.receivedAt || null);
+  return fromServer
+    ? { ...current, ...incoming, receivedAt }
+    : { ...incoming, ...current, receivedAt };
+}
+
 export function mergeByClientId(serverRecords, localRecords) {
   const records = {};
   const ids = new Set([...Object.keys(serverRecords || {}), ...Object.keys(localRecords || {})]);
   for (const drillId of ids) {
-    const byId = new Map();
-    for (const entry of [...(serverRecords?.[drillId] || []), ...(localRecords?.[drillId] || [])]) {
-      if (entry?.clientId) byId.set(entry.clientId, entry);
-    }
-    const list = [...byId.values()].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    const list = [];
+    const index = new Map();
+    const absorb = (entry, fromServer) => {
+      const keys = identityKeys(entry);
+      if (!keys.length) return;
+      let found = -1;
+      for (const key of keys) {
+        if (index.has(key)) {
+          found = index.get(key);
+          break;
+        }
+      }
+      if (found === -1) {
+        found = list.length;
+        list.push({ ...entry });
+      } else {
+        list[found] = preferStoredCopy(list[found], entry, fromServer);
+      }
+      for (const key of identityKeys(list[found])) index.set(key, found);
+    };
+    for (const entry of localRecords?.[drillId] || []) absorb(entry, false);
+    for (const entry of serverRecords?.[drillId] || []) absorb(entry, true);
+    list.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     if (list.length) records[drillId] = list;
   }
   return records;
+}
+
+export function readHeldRecords(holds, key, readStored) {
+  if (holds && typeof holds === "object" && !Array.isArray(holds) && Object.prototype.hasOwnProperty.call(holds, key)) {
+    return holds[key];
+  }
+  return readStored(key);
+}
+
+function storageRefused(error) {
+  return error?.name === "QuotaExceededError" || error?.code === 22;
+}
+
+export function storeHeldRecords(holds, key, payloads, writeStored) {
+  const next = holds && typeof holds === "object" && !Array.isArray(holds) ? { ...holds } : {};
+  const list = Array.isArray(payloads) ? payloads : [];
+  for (const payload of list) {
+    try {
+      writeStored(key, payload);
+      delete next[key];
+      return {
+        holds: next,
+        stored: payload,
+        notice: payload === list[0] ? null : storageFailureMessage(),
+      };
+    } catch (error) {
+      if (!storageRefused(error)) throw error;
+    }
+  }
+  if (list.length) next[key] = list[0];
+  return { holds: next, stored: null, notice: storageFailureMessage() };
+}
+
+export function commitPendingQueue(queue, commit) {
+  try {
+    commit(queue);
+    return { status: "stored", held: null, notice: null };
+  } catch (error) {
+    if (!storageRefused(error)) throw error;
+    return { status: "held", held: queue, notice: storageFailureMessage() };
+  }
+}
+
+export function guestCopyAfterFailure(disposition) {
+  return disposition === "permanent" ? "drop" : "keep";
 }
 
 export function shouldClearGuest(uploadSucceeded) {
@@ -334,11 +415,14 @@ export function dropPending(queue, userId, clientId) {
   return next;
 }
 
+const PERMANENT_STATUS = new Set([400, 403, 409, 422]);
+const PERMANENT_CODE = new Set(["23514", "23505"]);
+
 export function saveFailureDisposition(error, status) {
   if (!error) return "ok";
   const http = Number(status);
   const code = String(error.code || "");
-  if ((http >= 400 && http < 500) || code === "23514") return "permanent";
+  if (PERMANENT_CODE.has(code) || PERMANENT_STATUS.has(http)) return "permanent";
   return "retry";
 }
 
