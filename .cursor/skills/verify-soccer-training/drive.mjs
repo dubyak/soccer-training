@@ -302,6 +302,50 @@ try {
   });
 
   await evaluate(send, `document.querySelector("[data-score-input]").value = ""`);
+  const oneRow = `(() => {
+    const panel = document.querySelector(".timer-panel");
+    const dock = document.querySelector(".dock");
+    if (!panel || !dock || panel.querySelector(".is-alert")) return { pass: false };
+    const shown = (el) => {
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      return style.display !== "none" && rect.width > 0 && rect.height > 0;
+    };
+    const boxes = (nodes) => [...nodes].filter(shown).map((el) => el.getBoundingClientRect());
+    const row = (rects) => {
+      if (rects.length < 2) return false;
+      const top = Math.min(...rects.map((rect) => rect.top));
+      const bottom = Math.max(...rects.map((rect) => rect.bottom));
+      const tallest = Math.max(...rects.map((rect) => rect.height));
+      return bottom - top <= tallest + 2;
+    };
+    const panelBoxes = boxes(panel.children);
+    const dockBoxes = boxes(dock.children);
+    return { pass: row(panelBoxes) && row(dockBoxes), panel: panelBoxes.length, dock: dockBoxes.length };
+  })()`;
+  for (const viewport of [
+    { name: "390x844", width: 390, height: 844 },
+    { name: "390x664", width: 390, height: 664 },
+  ]) {
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: viewport.width,
+      height: viewport.height,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await evaluate(send, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+    const dockRow = await evaluate(send, oneRow);
+    note({
+      name: `dock-row-${viewport.name}`,
+      pass: dockRow.pass === true,
+      panel: dockRow.panel,
+      dock: dockRow.dock,
+      file: await shot(send, path.join(outDir, `dock-row-${viewport.name}.png`)),
+    });
+  }
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
+  });
   const beforeEmpty = await countEntries();
   await clickText("SAVE SCORE");
   view = await evaluate(send, measureExpression);

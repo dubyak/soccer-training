@@ -18,7 +18,9 @@ import {
   dropPending,
   finishPendingRetry,
   guestCopyAfterFailure,
+  overlayHeldPending,
   readHeldRecords,
+  resultAfterUpload,
   saveFailureDisposition,
   storeHeldRecords,
   mergeByClientId,
@@ -287,11 +289,7 @@ const disk = new Map([
   ["soccer-training-v1:player-b", playerB],
 ]);
 let holds = {};
-const quotaError = () => {
-  const error = new Error("quota");
-  error.name = "QuotaExceededError";
-  return error;
-};
+const quotaError = () => new DOMException("quota", "QuotaExceededError");
 const failedHold = storeHeldRecords(holds, "soccer-training-v1:player-a", [playerA], () => {
   throw quotaError();
 });
@@ -360,6 +358,10 @@ assert.deepEqual(pendingForUser(mergedQueue, "user-b").map((entry) => entry.clie
 assert.throws(() => commitPendingQueue(pendingQueue, () => {
   throw new TypeError("bad queue");
 }), TypeError);
+const uploaded = resultAfterUpload({ status: "held", notice: storageFailureMessage() });
+assert.equal(uploaded.saved, true);
+assert.equal(uploaded.notice, storageFailureMessage());
+assert.equal(resultAfterUpload({ status: "stored", notice: null }).notice, null);
 const weekNow = new Date("2026-10-16T12:00:00.000Z");
 assert.equal(practiceInstant("2026-08-01T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-08-01T00:00:00.000Z");
 assert.equal(practiceInstant("2026-10-20T00:00:00.000Z", "2026-10-16T12:00:00.000Z"), "2026-10-16T12:00:00.000Z");

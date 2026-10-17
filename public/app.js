@@ -1014,7 +1014,11 @@ function saveEntry(drill, entry) {
     state.toast = `Best ${record.valueLabel}`;
   }
   if (state.player) {
-    account.saveEntry(record, state.player.id).catch(showError);
+    account.saveEntry(record, state.player.id).then((result) => {
+      if (!result?.notice) return;
+      state.ui.storageError = result.notice;
+      render();
+    }).catch(showError);
   }
 }
 

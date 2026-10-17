@@ -305,7 +305,7 @@ export function readHeldRecords(holds, key, readStored) {
 }
 
 function storageRefused(error) {
-  return error?.name === "QuotaExceededError" || error?.code === 22;
+  return typeof DOMException === "function" && error instanceof DOMException;
 }
 
 export function storeHeldRecords(holds, key, payloads, writeStored) {
@@ -328,17 +328,49 @@ export function storeHeldRecords(holds, key, payloads, writeStored) {
   return { holds: next, stored: null, notice: storageFailureMessage() };
 }
 
+export function newestPending(queue) {
+  const next = {};
+  for (const [userId, entries] of Object.entries(queue || {})) {
+    if (Array.isArray(entries) && entries.length) next[userId] = [entries[entries.length - 1]];
+  }
+  return next;
+}
+
+export function overlayHeldPending(stored, holds) {
+  const next = copyQueue(stored);
+  if (!holds || typeof holds !== "object" || Array.isArray(holds)) return next;
+  for (const [userId, entries] of Object.entries(holds)) {
+    if (typeof userId !== "string" || !userId || !Array.isArray(entries)) continue;
+    if (entries.length) next[userId] = entries.map((entry) => ({ ...entry }));
+    else delete next[userId];
+  }
+  return next;
+}
+
 export function commitPendingQueue(queue, commit) {
   try {
     commit(queue);
-    return { status: "stored", held: null, notice: null };
+    return { status: "stored", held: {}, notice: null };
   } catch (error) {
     if (!storageRefused(error)) throw error;
-    return { status: "held", held: queue, notice: storageFailureMessage() };
+    const compact = newestPending(queue);
+    if (JSON.stringify(compact) !== JSON.stringify(queue)) {
+      try {
+        commit(compact);
+      } catch (compactError) {
+        if (!storageRefused(compactError)) throw compactError;
+      }
+    }
+    return { status: "held", held: copyQueue(queue), notice: storageFailureMessage() };
   }
 }
 
-export function guestCopyAfterFailure(disposition) {
+export function resultAfterUpload(cleanup) {
+  return { saved: true, notice: cleanup?.status === "held" ? cleanup.notice : null };
+}
+
+export function guestCopyAfterFailure(disposition, source = "upload") {
+  if (source === "read") return "keep";
   return disposition === "permanent" ? "drop" : "keep";
 }
 
@@ -415,7 +447,7 @@ export function dropPending(queue, userId, clientId) {
   return next;
 }
 
-const PERMANENT_STATUS = new Set([400, 403, 409, 422]);
+const PERMANENT_STATUS = new Set([400, 403, 409, 410, 413, 415, 422]);
 const PERMANENT_CODE = new Set(["23514", "23505"]);
 
 export function saveFailureDisposition(error, status) {
