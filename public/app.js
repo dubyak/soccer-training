@@ -1,4 +1,5 @@
 import * as account from "/account.js?v=__ASSET__";
+import { videos as videoConfig } from "/config.js?v=__ASSET__";
 import {
   mergeByClientId,
   afterHashChange,
@@ -120,8 +121,8 @@ function normalizeDrills(drills) {
           "Use the same wall/rebounder setup from the other first-touch drills.",
         ];
       }
-      copy.videoFile = copy.video ? `/videos/${copy.video}.mp4` : null;
-      copy.hasVideo = copy.video ? true : false;
+      copy.videoFile = copy.video ? videoUrl(copy.video) : null;
+      copy.hasVideo = Boolean(copy.videoFile);
       copy.section = cleanSection(copy.section);
       return copy;
     });
@@ -199,6 +200,22 @@ function restoreFields(saved) {
     const input = document.querySelector(`form[data-form="${form}"] input[name="${name}"]`);
     if (input) input.value = value;
   }
+}
+
+// Drill videos are not bundled with this repo. Set videos.baseUrl in config.js
+// to a folder or bucket that serves <clip name>.mp4 to turn them on.
+function videoUrl(clip) {
+  const base = String(videoConfig?.baseUrl || "").replace(/\/+$/, "");
+  return clip && base ? `${base}/${encodeURIComponent(clip)}.mp4` : "";
+}
+
+function renderVideo(clip) {
+  if (!clip) return `<span class="soon">Video coming soon</span>`;
+  const src = videoUrl(clip);
+  if (!src) {
+    return `<div class="video-placeholder" role="img" aria-label="Drill video placeholder"><span class="pitch-lines" aria-hidden="true"></span><span class="ball" aria-hidden="true">⚽</span><span class="ph-title">Drill video</span><span class="ph-note">Not included in this copy</span></div>`;
+  }
+  return `<video src="${escapeHtml(src)}" controls playsinline preload="metadata"></video>`;
 }
 
 function mediaPath(video) {
@@ -403,7 +420,7 @@ function renderDrill(drillId) {
           <h1>${escapeHtml(drill.name)}</h1>
           <div class="meta">${summary}</div>
           <div class="video-frame">
-            ${clipName ? `<video src="/videos/${clipName}.mp4" controls playsinline preload="metadata"></video>` : `<span class="soon">Video coming soon</span>`}
+            ${renderVideo(clipName)}
           </div>
           <div class="instr">
             <div class="instruction-list">${renderInstructionRows(drill)}</div>
@@ -783,7 +800,7 @@ function renderPanel(drill, timerState, best) {
     </div>
     <div class="action-dock">
       <button class="btn-pop" data-action="timer-toggle">${timerState.phase === "running" ? "PAUSE TIMER" : "START TIMER"}</button>
-      <input class="count-input" data-score-input type="number" inputmode="numeric" min="0" placeholder="How many ${drill.trackLabel || "reps"}?" value="${escapeHtml(timerState.draftScore || "")}">
+      <input class="count-input" data-score-input type="number" inputmode="numeric" min="0" placeholder="${escapeHtml(drill.trackLabel || "reps")}" aria-label="How many ${escapeHtml(drill.trackLabel || "reps")}?" value="${escapeHtml(timerState.draftScore || "")}">
       <button class="btn-pop" data-action="timer-save">SAVE SCORE</button>
     </div>
   `;
